@@ -73,8 +73,6 @@
 </section>
 
 <div class="wrap">
-  <aside id="ledge" class="ledge" aria-label="Helper"><button type="button" id="chikuSeat" data-act="helper" data-tip="Yes? Ask me where anything is." aria-label="Ask Chiku"><span></span><i id="tipDot" hidden></i></button>
-    <p id="chikuLine"></p></aside>
   <div id="notices"></div>
 
   <section class="block" id="todayBlock" aria-labelledby="todayTitle">
@@ -158,7 +156,7 @@
   <section><h3>Keep your progress safe</h3><p>Your progress is saved in this browser only. A saved copy lets you move to another phone or bring it back if the browser is cleared.</p><div class="row"><button data-tip="Every practice in one file. Do this before changing phones." type="button" class="main" data-act="backup-all">Save a copy of everything</button><button data-tip="Just the practice you are in, in one file." type="button" data-act="backup">This practice only</button><button data-tip="Opens a saved copy. I ask before replacing anything." type="button" data-act="restore">Bring back a copy</button></div><p id="lastBackup"></p></section>
   <section id="pastSection" hidden><h3>Earlier vows</h3><div data-tip="Opens an earlier vow, day by day." id="archiveList"></div></section>
   <section><h3><span class="hn">Chiku</span>, your helper</h3>
-    <fieldset id="helperModes" class="modes"><legend class="sr">Helper</legend><label class="tick"><input type="radio" name="helperMode" value="on" data-tip="I sit under the beads and explain things."> <span>On <small>Sits under the beads and explains the buttons</small></span></label><label class="tick"><input type="radio" name="helperMode" value="quiet" data-tip="I come only when you press Ask at the bottom."> <span>Quiet <small>Comes only when you ask</small></span></label><label class="tick"><input type="radio" name="helperMode" value="hidden" data-tip="I leave completely. No hard feelings."> <span>Hidden <small>Gone from every page until you change this</small></span></label></fieldset>
+    <fieldset id="helperModes" class="modes"><legend class="sr">Helper</legend><label class="tick"><input type="radio" name="helperMode" value="on" data-tip="I sit in the corner and explain things."> <span>On <small>Sits in the corner and explains the buttons</small></span></label><label class="tick"><input type="radio" name="helperMode" value="quiet" data-tip="I come only when you press Ask at the bottom."> <span>Quiet <small>Comes only when you ask</small></span></label><label class="tick"><input type="radio" name="helperMode" value="hidden" data-tip="I leave completely. No hard feelings."> <span>Hidden <small>Gone from every page until you change this</small></span></label></fieldset>
     <label class="tick"><input type="checkbox" id="helperTips" data-tip="At most one a day. A small dot shows it is waiting."> Tips and encouragement</label><label class="tick"><input type="checkbox" id="helperMotion" data-tip="Turn this off and I sit perfectly still."> Let it blink and look around</label>
     <div class="row"><button type="button" data-act="intro" data-tip="The short tour from the beginning.">First steps</button><button type="button" data-act="tips-again" data-tip="Brings back tips you have already seen.">Show all tips again</button><button type="button" data-act="forget" data-tip="Clears my notes on which buttons you used.">Forget what you learned</button></div><small>To choose what to say, it keeps a count of the features you use and the hour you usually chant. Both stay in this browser.</small></section>
   <section><h3>Erase</h3><p>Removes this practice’s counts, notes and earlier vows from this browser. Your other practices stay.</p><button data-tip="Clears this practice for good. Save a copy first." type="button" class="danger" data-act="reset">Erase this practice</button></section></dialog>
@@ -192,8 +190,8 @@
   <p id="customError" class="bad" role="alert"></p>
   <div class="row"><button data-tip="Keeps your mantra in this browser. Then you choose a vow." id="customSubmit" class="main" type="submit">Save</button><button data-tip="Removes this mantra and its counts for good." id="customDelete" class="danger" type="button" data-act="delete-custom" hidden>Delete this mantra</button></div></form></dialog>
 
-<dialog id="chikuDialog" class="chikuPanel" aria-labelledby="panelTitle"><header><h2 id="panelTitle">Ask <span class="hn">Chiku</span></h2><button type="button" class="round" data-act="close" data-tip="Closes this and takes you back to the beads." aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
-  <div class="says"><span id="panelArt"></span><p id="panelLine" role="status"></p></div>
+<dialog id="chikuDialog" class="bubble" aria-labelledby="panelTitle"><header><h2 id="panelTitle">Ask <span class="hn">Chiku</span></h2><button type="button" class="round" data-act="close" data-tip="Closes this and takes you back to the beads." aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+  <p id="panelLine" role="status"></p>
   <button type="button" class="main wide" id="panelDo" data-tip="Takes that one step, and nothing more." hidden></button>
   <form id="askForm"><label>What would you like to do? <input id="askText2" type="search" autocomplete="off" maxlength="80" enterkeyhint="search" placeholder="For example, make it bigger" data-tip="Plain words are fine. They never leave this browser."></label></form>
   <div class="places" id="answers"></div>
@@ -201,9 +199,11 @@
   <details><summary data-tip="Every button in one list, with what it does.">What everything does</summary><div class="places" id="allPlaces"></div></details>
   <div class="row"><button type="button" data-act="intro" data-tip="The short tour from the beginning.">First steps</button><button type="button" data-act="practise" data-tip="Beads to try. Nothing on them is saved.">Try sample beads</button><button type="button" data-act="helper-hide" id="hideHelper" data-tip="I leave at once. Settings can bring me back.">Hide <span class="hn">Chiku</span></button></div></dialog>
 
-<dialog id="introDialog" class="intro" aria-labelledby="introTitle"><div class="says"><span id="introArt"></span><div><h2 id="introTitle" tabindex="-1"></h2><p id="introLine" role="status"></p></div></div>
+<dialog id="introDialog" class="bubble intro" aria-labelledby="introTitle"><h2 id="introTitle" tabindex="-1"></h2><p id="introLine" role="status"></p>
   <div id="introPart"></div>
   <div class="steps"><button type="button" id="introSkip" data-tip="Leaves the tour. I come only when you ask.">Skip</button><span id="introCount"></span><button type="button" id="introBack" data-tip="One step back.">Back</button><button type="button" class="main" id="introNext" data-tip="On to the next step.">Next</button></div></dialog>
+
+<aside id="ledge" class="corner" aria-label="Helper"><p id="chikuLine"></p><button type="button" id="chikuSeat" data-act="helper" data-tip="Yes? Ask me where anything is." aria-label="Ask Chiku"><span></span><i id="tipDot" hidden></i></button></aside>
 
 <noscript><p class="noscript">Vratha needs JavaScript to count and to remember your progress.</p></noscript>
 <script src="art.js?v=11"></script>

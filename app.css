@@ -103,18 +103,20 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 @media(min-width:760px){.today{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:start}.sums{grid-template-columns:repeat(4,1fr)}.days{grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:10px}}
 .foot{max-width:1120px;margin:20px auto 0;padding:22px 0 calc(30px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px} .foot p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px} .foot a,.foot p button{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-weight:600} .foot p button{border:0;background:none;padding:0;text-decoration:underline;text-underline-offset:4px}
 
-/* The helper. Its place is kept from the start so nothing jumps when it arrives */
-.ledge{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:end;gap:0 14px;min-height:53px;border-bottom:1px solid var(--line);margin-bottom:-14px} .ledge.away>*,.chikuMini.away{visibility:hidden} html:not([data-helper=on]) .ledge{display:none}
-.ledge>button{position:relative;width:64px;height:52px;min-height:0;padding:0;border:0;border-radius:26px 26px 0 0;background:none} .ledge>button span,.says span,.chikuMini span{display:block}
-.ledge p{align-self:center;color:var(--ink)} #tipDot{position:absolute;top:0;right:0;width:15px;height:15px;border-radius:50%;background:#c93a1b;border:3px solid var(--bg)}
+/* The helper: always the bottom right corner of the screen, never in the page */
+.corner{position:fixed;z-index:25;right:max(10px,env(safe-area-inset-right));bottom:0;padding-bottom:env(safe-area-inset-bottom);pointer-events:none;color:var(--ink)} .corner.away{visibility:hidden}
+#chikuSeat{position:relative;display:block;width:64px;height:52px;min-height:0;padding:0;border:0;border-radius:26px 26px 0 0;background:none;pointer-events:auto;transition:transform .2s;opacity:1} #chikuSeat span{display:block;height:100%}
+.corner.low #chikuSeat{transform:translateY(25px)} .corner.low #chikuSeat:is(:hover,:focus-visible){transform:none} .corner.big #chikuSeat{width:96px;height:77px;cursor:default}
+#tipDot{position:absolute;top:-2px;right:4px;width:15px;height:15px;border-radius:50%;background:#c93a1b;border:3px solid var(--bg)}
+.corner p{position:fixed;right:calc(80px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));width:max-content;max-width:min(300px,calc(100vw - 100px));padding:10px 14px;border-radius:16px 16px 4px 16px;background:var(--card);border:1px solid var(--line);box-shadow:0 6px 24px rgb(0 0 0/.28);visibility:hidden;font-size:16px;line-height:1.35} .corner.talk:not(.away) p{visibility:visible}
+html[data-helper=on] body{padding-bottom:60px} html[data-helper=on] body.focus{padding-bottom:0}
+@media(max-width:760px){dialog:has(>.corner):not(.bubble){padding-bottom:74px}}
 .chikuArt{display:block;width:100%;height:100%;stroke:none} .chikuArt .ln{stroke:#1b1e1c;stroke-width:3} .chikuArt .th{stroke-width:2} .chikuArt .st{stroke:#e8c79c;stroke-width:4}
 .look{transform:translate(var(--ex,0),var(--ey,0))} .eye{transform-box:fill-box;transform-origin:center} .blink .eye{transform:scaleY(.1)}
-.says{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:end;gap:16px;border-bottom:1px solid var(--line)} .says>span{width:96px;height:77px} .says>:last-child{align-self:center;padding-bottom:10px} .says p{font-size:18px;min-height:3em} .intro .says{grid-template-columns:110px minmax(0,1fr)} .intro .says>span{width:110px;height:88px} .intro h2{font-size:27px;margin-bottom:4px} #introPart{display:grid;gap:10px} #introPart:empty{display:none}
-dialog header:has(.chikuMini){display:grid;grid-template-columns:minmax(0,1fr) auto} .chikuMini{grid-column:1/-1;display:grid;grid-template-columns:50px minmax(0,1fr);gap:12px;align-items:center;min-height:48px;border-bottom:1px solid var(--line);color:var(--soft)} .chikuMini span{width:50px;height:40px;align-self:end}
-dialog header:has(.chikuMini){position:sticky;top:-22px;z-index:2;background:var(--card);margin:-22px -22px 0;padding:22px 22px 0} dialog:has(.chikuMini) :is(input,button,select,textarea){scroll-margin-top:130px}
+dialog.bubble{margin:auto max(12px,env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom)) auto;width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 104px - env(safe-area-inset-bottom));border-radius:22px 22px 6px 22px} .bubble::backdrop{background:rgb(12 5 2/.5)} #panelLine,#introLine{font-size:18px} #introLine{min-height:3em} .intro h2{font-size:27px} #introTitle:focus{outline:0} #introPart{display:grid;gap:10px} #introPart:empty{display:none}
 .places{display:grid;gap:8px} .places:empty{display:none} .places button:not(.sample){border-radius:14px;text-align:left} .places small{display:block} .modes{display:grid;gap:4px} .modes small{display:block} input[type=radio]{width:24px;height:24px;flex:none;margin:0;accent-color:var(--mark)}
 .pointed{outline:4px solid var(--mark)!important;outline-offset:5px;border-radius:14px} .stage .pointed{outline-color:#fff!important} .mala.pointed,.round.pointed{border-radius:50%}
-.intro{width:min(480px,calc(100vw - 20px))} .steps{display:flex;align-items:center;gap:10px} .steps span{flex:1;text-align:center;color:var(--soft)} #introTitle:focus{outline:0}
+.steps{display:flex;align-items:center;gap:10px} .steps span{flex:1;text-align:center;color:var(--soft)}
 .sample{position:relative;justify-self:center;margin:auto;display:block;width:170px;height:170px;border-radius:50%;padding:0;touch-action:manipulation} .sample svg{width:100%;height:100%;stroke:none} .sample circle{fill:var(--line)} .sample .on{fill:var(--mark)} .sample strong{position:absolute;inset:0;display:grid;place-items:center;font:400 52px/1 Show,serif}
 
 dialog{border:0;margin:auto;padding:22px;width:min(600px,calc(100vw - 20px));max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;background:var(--card);color:var(--ink);border-radius:22px;box-shadow:0 30px 90px rgb(0 0 0/.5)}
@@ -137,4 +139,4 @@ blockquote{display:grid;gap:12px;padding:16px 0;border-block:1px solid var(--lin
 @media(max-width:380px){.bar{gap:4px}.tools{gap:5px}.brand{font-size:21px;gap:6px}.brand img{width:28px;height:28px}.bar .chip{padding:8px 12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:1152px){.foot{margin-inline:16px}}
-@media print{.stage,.ledge,.chikuMini,.foot,.toast,#notices{display:none}}
+@media print{.stage,.corner,.foot,.toast,#notices{display:none}}

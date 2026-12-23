@@ -105,12 +105,11 @@ const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } cat
 const used = name => { mem.used[name] = (mem.used[name] || 0) + 1; keep(); };
 const moves = () => mem.motion !== false && !calm();
 
-// ── The places it sits: the ledge under the beads, and the top of some dialogs ──
-const ledge = $('ledge'), seat = $('chikuSeat'), line = $('chikuLine'), panel = $('chikuDialog');
+// ── Its place: the bottom right corner of the screen, always. Inside a dialog it keeps the same corner ──
+const ledge = $('ledge'), seat = $('chikuSeat'), line = $('chikuLine'), panel = $('chikuDialog'), intro = $('introDialog'), face = seat.firstChild;
 const ROOMS = ['planDialog', 'settingsDialog', 'chooserDialog', 'listenDialog', 'dayDialog', 'customDialog'];
-let mood = '', said = '', stuck = null, quietUntil = 0, quietTimer = 0, typing = false, onScreen = false, dot = false, asleep = false, sleepTimer = 0, blinkTimer = 0;
-const mini = el('div', null, { className: 'chikuMini' }); mini.setAttribute('aria-hidden', 'true'); mini.append(el('span'), el('p'));
-const room = () => ROOMS.map($).find(x => x.open);
+let mood = '', said = '', stuck = null, quietUntil = 0, quietTimer = 0, typing = false, dot = false, asleep = false, sleepTimer = 0, blinkTimer = 0;
+const room = () => ROOMS.map($).find(x => x.open), hosting = () => intro.open ? intro : panel.open ? panel : null;
 
 function wear(box, m) { if (box.dataset.mood !== m) { box.dataset.mood = m; box.innerHTML = draw(m); } }
 // Look, then choose: the situation goes in, at most one line comes out, with one button that takes the next step.
@@ -148,22 +147,30 @@ function here() {
   if (!s.begun) return ['start', 'calm']; if (!s.d) return [s.later ? 'later' : 'over', 'calm']; if (s.complete) return ['done', 'happy'];
   return [matchMedia('(hover: hover)').matches ? 'rest' : 'touch', 'calm'];
 }
-const away = () => typing || Boolean(audioRun) || inFocus || Date.now() < quietUntil;
-function show(text, m) {
-  const r = room(), box = r ? mini.firstChild : seat.firstChild;
-  if (r && mini.parentNode !== r.querySelector('header')) r.querySelector('header').append(mini);
-  if (!r) mini.remove();
-  mood = m; said = text; wear(box, asleep && !r ? 'asleep' : m); const p = r ? mini.lastChild : line; if (p.textContent !== text) p.textContent = text;
+const elsewhere = () => Boolean(document.querySelector('dialog[open]')) && !room() && !hosting(); // reading, a verse, a finish: it keeps out
+const away = () => typing || elsewhere() || Boolean(audioRun) || inFocus || Date.now() < quietUntil;
+function show(text, m, talk = false) {
+  mood = m; said = text; wear(face, asleep ? 'asleep' : m); if (line.textContent !== text) line.textContent = text; ledge.classList.toggle('talk', talk);
 }
+// It sits low, with only its eyes over the edge, when a button is in that corner. Pointing at it brings it up again.
+function tuck() {
+  if (ledge.hidden || hosting()) return void ledge.classList.remove('low'); ledge.classList.remove('low');
+  const r = seat.getBoundingClientRect(), hit = [.1, .5, .9].some(x => [.1, .5, .9].some(y => document.elementsFromPoint(r.x + r.width * x, Math.min(innerHeight - 2, r.y + r.height * y)).some(e => !ledge.contains(e) && e.closest('button:not(:disabled),a,input,select,textarea,summary'))));
+  ledge.classList.toggle('low', hit);
+}
+let tuckTimer = 0; const later = () => { clearTimeout(tuckTimer); tuckTimer = setTimeout(tuck, 160); };
+addEventListener('scroll', later, { passive: true, capture: true }); addEventListener('resize', later);
 function update() {
   document.documentElement.dataset.helper = mode();
-  $('askHelper').hidden = mode() === 'hidden'; ledge.hidden = mode() !== 'on';
-  if (mode() !== 'on') { mini.remove(); rest(); return; }
-  const gone = away(); ledge.classList.toggle('away', gone); mini.classList.toggle('away', gone); if (gone) { rest(); return; }
+  $('askHelper').hidden = mode() === 'hidden'; 
+  const host = hosting(), place = host || room() || document.body; if (ledge.parentNode !== place) place.append(ledge);
+  ledge.hidden = mode() !== 'on' && !host; seat.disabled = Boolean(host); ledge.classList.toggle('big', Boolean(host)); if (host) { ledge.classList.remove('away', 'talk', 'low'); $('tipDot').hidden = true; rest(); return; }
+  if (mode() !== 'on') { rest(); return; }
+  const gone = away(); ledge.classList.toggle('away', gone); if (gone) { rest(); return; }
   const [key, m] = here(), r = room();
-  show(r ? { planDialog: 'Start with a length you can keep. Longer can come later.', settingsDialog: 'Everything here can be changed again.', chooserDialog: 'Each practice keeps its own count. Nothing gets mixed up.', listenDialog: 'Chant along. I count when the recording ends.', dayDialog: 'Only this day changes. The others stay put.', customDialog: 'Only the name is needed first. The rest can follow.' }[r.id] : LINES[key] || key, r ? 'calm' : m);
+  show(r ? { planDialog: 'Start with a length you can keep. Longer can come later.', settingsDialog: 'Everything here can be changed again.', chooserDialog: 'Each practice keeps its own count. Nothing gets mixed up.', listenDialog: 'Chant along. I count when the recording ends.', dayDialog: 'Only this day changes. The others stay put.', customDialog: 'Only the name is needed first. The rest can follow.' }[r.id] : LINES[key] || key, r ? 'calm' : m, key === 'full' || Boolean(stuck));
   waiting(); $('tipDot').hidden = !dot; seat.setAttribute('aria-label', `Ask ${HELPER.name}${dot ? ', something is waiting' : ''}`);
-  wake();
+  later(); wake();
 }
 // One unasked thing a day, and it waits. After three days of being left alone, only once a week.
 function waiting() {
@@ -174,22 +181,21 @@ function waiting() {
 }
 
 // ── Eyes, blinking and sleep. Nothing runs when it is out of sight, asleep, or told to keep still ──
-const visible = () => mode() === 'on' && !document.hidden && !away() && (onScreen || room()) && !panel.open;
+const visible = () => mode() === 'on' && !document.hidden && !away() && !hosting();
 function rest() { clearTimeout(sleepTimer); clearTimeout(blinkTimer); sleepTimer = blinkTimer = 0; }
 function wake() {
   rest(); if (!visible()) return;
-  if (asleep) { asleep = false; wear(seat.firstChild, mood); }
-  sleepTimer = setTimeout(() => { rest(); asleep = true; if (!room()) wear(seat.firstChild, 'asleep'); }, REST);
-  const blink = () => { blinkTimer = setTimeout(() => { const s = (room() ? mini : seat).querySelector('.chikuArt'); s?.classList.add('blink'); setTimeout(() => s?.classList.remove('blink'), 140); blink(); }, 3500 + Math.random() * 3500); };
+  if (asleep) { asleep = false; wear(face, mood); }
+  sleepTimer = setTimeout(() => { rest(); asleep = true; ledge.classList.remove('talk'); wear(face, 'asleep'); }, REST);
+  const blink = () => { blinkTimer = setTimeout(() => { const s = seat.querySelector('.chikuArt'); s?.classList.add('blink'); setTimeout(() => s?.classList.remove('blink'), 140); blink(); }, 3500 + Math.random() * 3500); };
   if (moves()) blink();
 }
-new IntersectionObserver(e => { onScreen = e.at(-1).isIntersecting; onScreen ? wake() : rest(); }).observe(ledge);
 let frame = 0;
 addEventListener('pointermove', e => {
   if (frame || e.pointerType === 'touch' || !visible()) return;
   frame = requestAnimationFrame(() => {
     frame = 0; if (asleep) wake(); if (!moves()) return;
-    const box = room() ? mini.firstChild : seat, r = box.getBoundingClientRect(), dx = e.clientX - r.x - r.width / 2, dy = e.clientY - r.y - r.height / 2, far = Math.hypot(dx, dy) || 1, k = Math.min(1, far / 160) * 3.2;
+    const box = seat, r = box.getBoundingClientRect(), dx = e.clientX - r.x - r.width / 2, dy = e.clientY - r.y - r.height / 2, far = Math.hypot(dx, dy) || 1, k = Math.min(1, far / 160) * 3.2;
     box.style.setProperty('--ex', (dx / far * k).toFixed(1) + 'px'); box.style.setProperty('--ey', (dy / far * k).toFixed(1) + 'px');
   });
 }, { passive: true });
@@ -201,18 +207,20 @@ function describe(root = document) { // screen readers hear the same line as par
 }
 let pointed = null;
 function point(t) {
-  if (mode() !== 'on' || away() || panel.open || $('introDialog').open) return; const c = t.closest?.('[data-tip]'); if (c === pointed || (c?.closest('dialog') && !room()?.contains(c))) return; pointed = c;
+  if (mode() !== 'on' || away() || hosting()) return; const c = t.closest?.('[data-tip]'); if (c === pointed || (c?.closest('dialog') && !room()?.contains(c))) return; pointed = c;
   if (asleep) wake(); if (!c) return void (c === null && back()); clearTimeout(backTimer);
-  show(c.dataset.tip, c === seat ? 'happy' : 'keen'); wake();
+  show(c.dataset.tip, c === seat ? 'happy' : 'keen', true); lift(c); wake();
 }
-let backTimer = 0; const back = () => { clearTimeout(backTimer); backTimer = setTimeout(() => { pointed = null; update(); }, 1200); };
+// The bubble moves up when it would lie over the very thing it explains.
+function lift(c) { line.style.bottom = ''; if (c === seat) return; const a = line.getBoundingClientRect(), b = c.getBoundingClientRect(); if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) line.style.bottom = Math.min(innerHeight - 90, innerHeight - b.top + 10) + 'px'; }
+let backTimer = 0, touch = false; addEventListener('pointerdown', e => { touch = e.pointerType === 'touch'; }, { capture: true, passive: true }); addEventListener('keydown', () => { touch = false; }, { capture: true, passive: true }); const back = () => { clearTimeout(backTimer); backTimer = setTimeout(() => { pointed = null; update(); }, 1200); };
 document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') point(e.target); });
-document.addEventListener('focusin', e => { if (e.target.matches('textarea,input:not([type=checkbox],[type=radio],[type=range])')) return point(e.target); point(e.target); });
+document.addEventListener('focusin', e => { if (!touch && e.target.matches(':focus-visible')) point(e.target); });
 document.addEventListener('input', e => { if (!panel.contains(e.target) && e.target.matches('textarea,input:not([type=checkbox],[type=radio],[type=range])')) { if (!typing) { typing = true; update(); } } });
 document.addEventListener('focusout', () => { if (typing) { typing = false; setTimeout(update); } });
 document.addEventListener('change', e => { if (['script', 'audioGap'].includes(e.target.id)) used(e.target.id); });
 document.addEventListener('click', e => { const a = e.target.closest('[data-act]')?.dataset.act; if (a && ['fill', 'focus', 'listen', 'read', 'remind', 'backup-all', 'card', 'custom'].includes(a)) used(a); if (e.target.closest('.day')) used('day'); }, true);
-for (const id of ROOMS) new MutationObserver(() => { pointed = null; if ($(id).open) describe($(id)); update(); }).observe($(id), { attributes: true, attributeFilter: ['open'] });
+for (const x of document.querySelectorAll('dialog')) new MutationObserver(() => { pointed = null; if (x.open && ROOMS.includes(x.id)) describe(x); update(); }).observe(x, { attributes: true, attributeFilter: ['open'] });
 document.addEventListener('visibilitychange', () => document.hidden ? rest() : update());
 
 // ── Pointing to a control. It never presses it ──
@@ -229,27 +237,27 @@ function find(text) {
   const asked = text.split(/\s+/).filter(w => w && !FILLER.has(w.toLowerCase())).map(stem).filter(Boolean); if (!asked.length) return [];
   return PLACES.map(p => { const name = p[0].split(' ').map(stem), words = p[1].split(' ').map(stem); let s = 0; for (const w of asked) s += name.includes(w) ? 3 : words.includes(w) ? 2 : w.length > 2 && [...words, ...name].some(x => x.startsWith(w) || (x.length > 3 && w.startsWith(x))) ? 1 : 0; return [s, p]; }).filter(x => x[0]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]);
 }
-function speak(text, m) { $('panelLine').textContent = text; wear($('panelArt'), m); }
+function speak(text, m) { $('panelLine').textContent = text; wear(face, m); }
 const placeButton = ([name, , selector, opener]) => { const t = document.querySelector(selector), b = el('button', name, { type: 'button', onclick: () => lead(selector, opener) }), text = t?.dataset.tip || t?.closest('[data-tip]')?.dataset.tip; if (text) b.append(el('small', text)); return b; };
 function openPanel() {
-  if (mode() === 'hidden') return;
+  if (mode() === 'hidden' || hosting()) return;
   $('askText2').value = ''; $('answers').replaceChildren(); const c = choose(look()), go = $('panelDo');
   if (c) { if (c.id) mem.seen[c.id] = 1; if (dot) { mem.lastTip = todayISO(); mem.dotDay = mem.lastTip; mem.ignored = 0; } keep(); }
   go.hidden = !c?.go.length; if (!go.hidden) { go.textContent = c.go[0]; go.onclick = () => { panel.close(); stuck = null; c.go[1] === 'pick' ? pickUp(look().pick) : act(c.go[1]); }; }
   const list = TRY.filter(([id]) => !mem.used[id]).slice(0, 3); $('untried').hidden = !list.length; $('untriedList').replaceChildren(...list.map(([, name]) => placeButton(PLACES.find(p => p[0] === name))));
   $('allPlaces').replaceChildren(...PLACES.map(placeButton)); $('hideHelper').hidden = false;
-  openDialog('chikuDialog'); speak(c?.text || LINES.ask, c?.mood || 'surprised'); rest();
+  openDialog('chikuDialog'); update(); speak(c?.text || LINES.ask, c?.mood || 'surprised'); rest();
 }
 $('askText2').addEventListener('input', e => { const v = e.target.value.trim(), r = v ? find(v) : []; $('answers').replaceChildren(...r.map(placeButton)); $('panelDo').hidden = true; $('untried').hidden = Boolean(v) || !$('untriedList').children.length; const text = !v ? LINES.ask : r.length ? LINES.found : LINES.none; if ($('panelLine').textContent !== text) speak(text, r.length ? 'keen' : 'surprised'); });
 $('askForm').addEventListener('submit', e => { e.preventDefault(); $('answers').querySelector('button')?.focus(); });
-seat.addEventListener('contextmenu', e => { e.preventDefault(); openPanel(); }); panel.addEventListener('close', update);
+seat.addEventListener('contextmenu', e => { e.preventDefault(); openPanel(); }); 
 
 // ── First steps ──
 const STEPS = [
   ['happy', `Hi, I'm ${HELPER.name}`, 'I know where everything is, and I hush while you chant.'],
   ['keen', 'One name, one bead', 'Say a name, tap once. These beads are only for trying.', 'beads'],
   ['calm', 'A vow you can keep', 'Pick a length, or just tap the beads and begin today.', 'vow'],
-  ['surprised', 'Shall I stay?', 'I sit under the beads and explain the buttons.', 'stay'],
+  ['surprised', 'Shall I stay?', 'I sit in this corner and explain the buttons.', 'stay'],
 ];
 let at = 0;
 function sampleBeads(box, tell) {
@@ -260,14 +268,14 @@ function sampleBeads(box, tell) {
 let resume = 0, answered = false;
 function step(i) {
   at = i; const [m, title, say, part] = STEPS[i], box = $('introPart'), last = part === 'stay';
-  $('introTitle').textContent = title; $('introLine').textContent = say; wear($('introArt'), m); box.replaceChildren();
-  if (part === 'beads') sampleBeads(box, (t, k) => { $('introLine').textContent = t; wear($('introArt'), k); });
+  $('introTitle').textContent = title; $('introLine').textContent = say; wear(face, m); box.replaceChildren();
+  if (part === 'beads') sampleBeads(box, (t, k) => { $('introLine').textContent = t; wear(face, k); });
   if (part === 'vow' && !begun()) { const b = el('button', 'Choose a vow', { type: 'button', className: 'wide', onclick: () => { resume = i + 1; openPlan('begin'); } }); b.dataset.tip = 'Ready-made lengths, or your own. I wait here.'; box.append(b); }
-  if (last) box.append(...[['on', 'Stay', 'I take my seat under the beads.'], ['quiet', 'Only when I ask', 'Press Ask at the bottom of the page and I come.'], ['hidden', 'No, thanks', 'I leave completely. No hard feelings.']].map(([v, name, t]) => { const b = el('button', name, { type: 'button', className: 'wide', onclick: () => answer(v) }); b.dataset.tip = t; return b; }));
+  if (last) box.append(...[['on', 'Stay', 'I keep this corner of the screen.'], ['quiet', 'Only when I ask', 'Press Ask at the bottom of the page and I come.'], ['hidden', 'No, thanks', 'I leave completely. No hard feelings.']].map(([v, name, t]) => { const b = el('button', name, { type: 'button', className: 'wide', onclick: () => answer(v) }); b.dataset.tip = t; return b; }));
   $('introCount').textContent = `${i + 1} of ${STEPS.length}`; $('introBack').hidden = !i; $('introNext').hidden = last;
 }
-function openIntro(from = 0) { document.querySelectorAll('dialog[open]').forEach(x => x.close()); answered = false; step(from); openDialog('introDialog'); rest(); }
-function answer(v) { answered = true; setMode(v); $('introDialog').close(); toast({ on: 'I am just below the beads.', quiet: `Press Ask ${HELPER.name} at the bottom and I come.`, hidden: `Settings has ${HELPER.name}, if you change your mind.` }[v], 5000); }
+function openIntro(from = 0) { document.querySelectorAll('dialog[open]').forEach(x => x.close()); answered = false; step(from); openDialog('introDialog'); update(); }
+function answer(v) { answered = true; setMode(v); $('introDialog').close(); toast({ on: 'I am right here in the corner.', quiet: `Press Ask ${HELPER.name} at the bottom and I come.`, hidden: `Settings has ${HELPER.name}, if you change your mind.` }[v], 5000); }
 $('introNext').onclick = () => { step(at + 1); $('introTitle').focus(); }; $('introBack').onclick = () => { step(at - 1); $('introTitle').focus(); }; $('introSkip').onclick = () => $('introDialog').close();
 $('introDialog').addEventListener('close', () => { if (resume) return; mem.intro = 1; keep(); if (!answered && !mem.mode) answer('quiet'); render(); update(); }); // skipping means quiet
 $('planDialog').addEventListener('close', () => { if (resume) { const i = resume; resume = 0; setTimeout(() => openIntro(i)); } });

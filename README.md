@@ -21,6 +21,7 @@ Run it: `python3 -m http.server 8765 --bind 127.0.0.1`, then open http://127.0.0
 - Every release: raise the number in `sw.js` (`VERSION` and each `?v=`) and in `index.html`.
 - The service worker must not claim a page on its first visit. That is what used to cut recordings off.
 - Every new control needs a `data-tip`: one line, twelve words at most. `node tests/chiku.cjs <address> <folder with node_modules>` checks this and the helper's other promises.
+- The helper sits in the bottom right corner of the screen on every page and in every dialog, never inside the page.
 - The helper keeps to `vratha_helper` in localStorage: settings, counts of features used and the usual hour. `choose()` takes the situation and gives at most one line; add new situations there and to the table in the test. Practice is never a score: no streaks, no guilt. It never goes into saved copies or pictures, and stays away while someone counts, listens or types.
 - Gita verses come from the Gita Learner's checked text, in Annie Besant's English (1922). The Ganapati prayers follow the original Telugu sheet (`assets/manthram-telugu.webp`).
 
