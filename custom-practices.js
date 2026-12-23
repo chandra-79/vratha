@@ -38,25 +38,17 @@ function mediaEntries(media) { return [...media.references,media.audio,media.cov
 function validateMediaSize(media) {
   if(media.references.length>6||mediaEntries(media).reduce((sum,item)=>sum+item.blob.size,0)>MEDIA_LIMIT) throw new Error('Use up to 6 reading sheets and no more than 50 MB of uploads per practice.');
 }
-function refreshPracticePicker() {
-  const select=document.getElementById('practiceSelect');
-  select.replaceChildren();
-  for(const [id,practice] of Object.entries(PRACTICES)) select.add(new Option(practice.name+(practice.custom?' · Personal':''),id));
-  select.value=activePractice;
-}
 let customEditId=null, customEditRevision=null, editorLoading=false;
 async function openCustomEditor(edit=false) {
   const form=document.getElementById('customPracticeForm');
   form.reset(); customEditId=edit&&PRACTICES[activePractice].custom?activePractice:null;
   const practice=customEditId?PRACTICES[customEditId]:null;
   customEditRevision=practice?.revision;
-  document.getElementById('customHeading').textContent=practice?'Edit personal practice':'Create your own practice';
+  document.getElementById('customHeading').textContent=practice?'Edit this mantra':'Add your own mantra';
   document.getElementById('customName').value=practice?.name||'';
+  document.getElementById('customFiles').open=Boolean(practice);
   document.getElementById('customText').value=practice?.en||'';
   document.getElementById('customMeaning').value=practice?.meaning||'';
-  document.getElementById('customStart').value=todayISO();
-  document.getElementById('customGoals').hidden=Boolean(practice);
-  document.getElementById('customEditGoalsHint').hidden=!practice;
   document.getElementById('customDelete').hidden=!practice;
   document.getElementById('customError').textContent='';
   document.getElementById('existingUploads').textContent='';
@@ -64,7 +56,7 @@ async function openCustomEditor(edit=false) {
   document.getElementById('customDialog').showModal();
   try {
     const media=practice?await mediaStore(customEditId)||emptyMedia():emptyMedia();
-    document.getElementById('existingUploads').textContent=mediaEntries(media).map(item=>item.name).join(' · ')||'No uploads yet. Text-only practices work too.';
+    document.getElementById('existingUploads').textContent=mediaEntries(media).map(item=>item.name).join(' · ')||'Nothing added yet.';
   } catch(error) {document.getElementById('customError').textContent=error.message;}
   finally {editorLoading=false;document.getElementById('customSubmit').disabled=false;}
 }
@@ -83,33 +75,30 @@ async function saveCustomPractice(event) {
       if(file) replacements[kind]=await checkedFile(file,kind);
     }
     const definition=customDefinition({id,custom:true,name:document.getElementById('customName').value,en:document.getElementById('customText').value.trim(),meaning:document.getElementById('customMeaning').value.trim(),revision:Date.now()});
-    if(!validCustomPractice(definition))throw new Error('Enter a category name of 1–80 characters and mantra text of up to 20,000 characters.');
-    const config={chants:Number(document.getElementById('customChants').value),days:Number(document.getElementById('customDays').value),templeRequired:document.getElementById('customTemple').checked};
-    if(!validConfig(config))throw new Error('Choose 1–1008 chants and 1–365 days.');
+    if(!validCustomPractice(definition))throw new Error('Give it a name of up to 80 letters.');
     await practiceLock(async()=>{
       refreshCustomRegistry();
-      if(customEditId&&PRACTICES[id]?.revision!==customEditRevision)throw new Error('This category changed in another tab. Close this editor and reopen it to see the latest version.');
+      if(customEditId&&PRACTICES[id]?.revision!==customEditRevision)throw new Error('This mantra changed in another tab. Close this and open it again.');
       const previous=await mediaStore(id)||emptyMedia();
       const media={...previous};
       if(document.getElementById('removeReferences').checked)media.references=[];
       if(document.getElementById('removeAudio').checked)media.audio=null;
       if(document.getElementById('removeCover').checked)media.cover=null;
       Object.assign(media,replacements); validateMediaSize(media);
-      if(!definition.en&&!media.references.length&&!media.audio)throw new Error('Add mantra text, a reading sheet, or an audio recording.');
+      if(!definition.en&&!media.references.length&&!media.audio)throw new Error('Add the words, a prayer sheet or a recording.');
       await mediaStore(id,media);
       try {localStorage.setItem(CUSTOM_PREFIX+id,JSON.stringify(definition));}
-      catch(error) {await mediaStore(id,previous);throw new Error('Browser storage is full or disabled. The category was not changed.');}
+      catch(error) {await mediaStore(id,previous);throw new Error('Browser storage is full or disabled. Nothing was changed.');}
       PRACTICES[id]=definition;
       if(!customEditId) {
-        try { localStorage.setItem(practiceStorageKey(id),JSON.stringify({config,sharedCountMigrated:true,practiceId:id})); }
+        try { localStorage.setItem(practiceStorageKey(id),JSON.stringify({sharedCountMigrated:true,practiceId:id})); }
         catch(error) {localStorage.removeItem(CUSTOM_PREFIX+id);delete PRACTICES[id];await mediaStore(id,undefined,true);throw new Error('Could not save this practice. Free browser storage and try again.');}
       }
     });
-    const creating=!customEditId, start=document.getElementById('customStart').value;
-    document.getElementById('customDialog').close();refreshPracticePicker();
+    const creating=!customEditId;
+    document.getElementById('customDialog').close();
     await switchPractice(id);
-    if(creating) {document.getElementById('startDate').value=start;applyStartDate();}
-    showToast('Personal practice saved. Download a backup to keep a separate copy.');
+    if(creating)openPlan('begin');else showToast('Saved.');
     navigator.storage?.persist?.().catch(()=>{});
   } catch(error) {document.getElementById('customError').textContent=error.message;}
   finally {button.disabled=false;}
@@ -117,48 +106,33 @@ async function saveCustomPractice(event) {
 async function deleteCustomPractice() {
   const id=customEditId;
   if(!id||!PRACTICES[id]?.custom)return;
-  if(!confirm('Delete “'+PRACTICES[id].name+'”, its uploads, progress and archives from this browser? Download a backup first if you want to keep them.'))return;
+  if(!await ask('Delete '+PRACTICES[id].name+'?','Its files, counts and earlier vows will be removed from this browser. This cannot be undone.',[['Delete',true,'danger'],['Keep it',false,'main']]))return;
   try {
-    stopGuidedAudio();
+    stopAudio();
     await practiceLock(async()=>{
       await mediaStore(id,undefined,true);
       localStorage.removeItem(CUSTOM_PREFIX+id);localStorage.removeItem(practiceStorageKey(id));
       document.cookie=practiceCookieKey(id)+'=; max-age=0; path=/';
       delete PRACTICES[id];
     });
-    document.getElementById('customDialog').close();refreshPracticePicker();await switchPractice('ganapati');
-    showToast('Personal practice deleted.');
+    document.getElementById('customDialog').close();await switchPractice('ganapati');
+    showToast('Deleted.');
   } catch(error) {document.getElementById('customError').textContent=error.message;}
 }
 let mediaGeneration=0, mediaURLs=[], currentPracticeMedia=emptyMedia();
-let practiceAudioReady=true;
+let coverURL=null, customAudioURL=null;
 async function configurePracticeMedia() {
-  const generation=++mediaGeneration,id=activePractice,practice=PRACTICES[id];
-  mediaURLs.forEach(url=>URL.revokeObjectURL(url));mediaURLs=[];currentPracticeMedia=emptyMedia();
-  document.getElementById('editCustomPractice').hidden=!practice.custom;
-  document.getElementById('practiceArt').src=practice.custom?'assets/naam-jaap-logo.png':'assets/'+id+'.svg';
-  document.getElementById('practiceArt').alt='';
-  document.getElementById('readerAttachments').replaceChildren();
-  practiceAudioReady=!practice.custom;
-  if(!practice.custom)return;
-  document.getElementById('audioHint').textContent='Loading your saved uploads…';
+  const generation=++mediaGeneration,id=activePractice;
+  mediaURLs.forEach(url=>URL.revokeObjectURL(url));mediaURLs=[];currentPracticeMedia=emptyMedia();coverURL=customAudioURL=null;
+  if(!PRACTICES[id].custom)return;
   try {
     const media=await mediaStore(id)||emptyMedia();
     if(generation!==mediaGeneration||id!==activePractice)return;
     currentPracticeMedia=media;
     for(const item of mediaEntries(media)) {item.url=URL.createObjectURL(item.blob);mediaURLs.push(item.url);}
-    if(media.cover) document.getElementById('practiceArt').src=media.cover.url;
-    if(media.audio) {
-      document.getElementById('manthramAudio1').src=media.audio.url;
-      document.getElementById('manthramAudio1').load(); practiceAudioReady=true;
-    }
-    document.getElementById('audioHint').textContent=media.audio?'Your recording · One complete playback counts as one chant.':'No audio attached. Use manual counting or add a recording in Edit practice.';
-    renderReaderAttachments();renderAudioControls();
-  } catch(error) {
-    if(generation!==mediaGeneration)return;
-    document.getElementById('audioHint').textContent=error.message+' Manual counting is available.';
-    renderAudioControls();
-  }
+    coverURL=media.cover?.url||null;customAudioURL=media.audio?.url||null;audioReady=Boolean(media.audio);
+    setRecording();render();if(document.getElementById('readerDialog').open)renderReader();
+  } catch(error) {if(generation===mediaGeneration)toast(error.message);}
 }
 function renderReaderAttachments() {
   const container=document.getElementById('readerAttachments');container.replaceChildren();
@@ -184,10 +158,6 @@ async function portablePracticeBackup(data,id) {
   snapshot.media={references:await Promise.all(media.references.map(encode)),audio:await encode(media.audio),cover:await encode(media.cover)};
   return snapshot;
 }
-async function downloadPracticeBackup(data,id,name) {
-  try {downloadFile(name,JSON.stringify(await portablePracticeBackup(data,id),null,2),'application/json');return true;}
-  catch(error) {showToast('Backup failed: '+error.message,5000);return false;}
-}
 async function decodeBackupMedia(bundle) {
   if(!bundle||!Array.isArray(bundle.references)||bundle.references.length>6)throw new Error('Invalid media backup.');
   async function decode(item,kind) {
@@ -208,10 +178,8 @@ async function restorePracticeBackup(data) {
   if(definition&&(definition.id!==id||!validCustomPractice(definition)))throw new Error('Invalid category definition.');
   const media=definition?await decodeBackupMedia(data.media):null;
   if(definition&&!definition.en&&!media.references.length&&!media.audio)throw new Error('This category has no mantra content.');
-  const existing=localStorage.getItem(practiceStorageKey(id));
-  if(existing&&!confirm('Restore this backup for '+(definition?.name||PRACTICES[id].name)+'? It will replace that practice’s current progress'+(definition?' and uploads':'')+'.'))return false;
   const clean=structuredClone(data);delete clean.customPractice;delete clean.media;delete clean.lastBackup;
-  stopGuidedAudio();
+  stopAudio();
   await practiceLock(async()=>{
     const previousDefinition=definition?localStorage.getItem(CUSTOM_PREFIX+id):null;
     const previousMedia=definition?await mediaStore(id):null;
@@ -228,25 +196,18 @@ async function restorePracticeBackup(data) {
         if(previousMedia)await mediaStore(id,previousMedia);else await mediaStore(id,undefined,true);
         if(previousDefinition)localStorage.setItem(CUSTOM_PREFIX+id,previousDefinition);else localStorage.removeItem(CUSTOM_PREFIX+id);
       }
-      throw new Error('Not enough browser storage to restore this practice.');
+      throw new Error('There is not enough room in this browser for this copy.');
     }
     refreshCustomRegistry();
   });
-  refreshPracticePicker();await switchPractice(id,{restoring:true});
-  state=clean;saveState(state);buildCards();renderCompanion();closeWelcomeModal();
-  showToast('Practice restored, including its saved uploads.');return true;
+  return true;
 }
 document.getElementById('customPracticeForm').addEventListener('submit',saveCustomPractice);
 document.getElementById('customDialog').addEventListener('cancel',event=>{if(document.getElementById('customSubmit').disabled)event.preventDefault();});
 window.addEventListener('storage',async event=>{
   if(event.key!==null&&!event.key.startsWith(CUSTOM_PREFIX))return;
   const previous=PRACTICES[activePractice]?.revision;
-  refreshCustomRegistry();refreshPracticePicker();
-  if(!PRACTICES[activePractice])await switchPractice('ganapati',{restoring:true});
-  else if(previous!==PRACTICES[activePractice]?.revision) {
-    const draft=noteDirty?{value:document.getElementById('dailyNote').value,day:noteDay}:null;
-    stopGuidedAudio();configurePractice();
-    if(draft) {document.getElementById('dailyNote').value=draft.value;noteDay=draft.day;noteDirty=true;}
-    renderCompanion();
-  }
+  refreshCustomRegistry();
+  if(!PRACTICES[activePractice])await switchPractice('ganapati');
+  else if(previous!==PRACTICES[activePractice]?.revision) {stopAudio();configurePractice();render();}
 });
