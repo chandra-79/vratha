@@ -1,8 +1,8 @@
 // Keeps Vratha working without a connection. Change VERSION, and ?v= in index.html, with every release.
 // The page and its files are kept together as one set, so an old page never meets new code. Recordings have their own store.
 const VERSION = 'vratha-cache-v12', RECORDINGS = 'vratha-recordings-1';
-const SHELL = ['./', 'app.css?v=12', 'art.js?v=12', 'practices.js?v=12', 'mantras.js?v=12', 'verses.js?v=12', 'custom-practices.js?v=12', 'app.js?v=12', 'chiku.js?v=12', 'manifest.webmanifest', 'icon.svg', 'assets/favicon.png', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/manthram-telugu.webp', 'fonts/rozha-one-latin-400-normal.woff2', 'fonts/rozha-one-devanagari-400-normal.woff2', 'fonts/source-sans-3.woff2', 'fonts/source-sans-3-ext.woff2', 'fonts/tiro-telugu.woff2'];
-const SOUND = ['Manthram.mpeg', 'Manthram_Variation.mp3', ...['rama', 'krishna', 'hanuman', 'shiva', 'mrityunjaya', 'narayana', 'gayatri', 'durga', 'lakshmi', 'saraswati', 'subrahmanya'].map(n => `audio/${n}.m4a`)];
+const SHELL = ['./', 'app.css?v=12', 'art.js?v=12', 'practices.js?v=12', 'mantras.js?v=12', 'verses.js?v=12', 'custom-practices.js?v=12', 'app.js?v=12', 'chiku.js?v=12', 'manifest.webmanifest', 'icon.svg', 'assets/favicon.png', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/manthram-telugu.webp', 'assets/ganga-names-telugu.webp', 'fonts/rozha-one-latin-400-normal.woff2', 'fonts/rozha-one-devanagari-400-normal.woff2', 'fonts/source-sans-3.woff2', 'fonts/source-sans-3-ext.woff2', 'fonts/tiro-telugu.woff2'];
+const SOUND = ['Manthram.mpeg', 'Manthram_Variation.mp3', ...['rama', 'krishna', 'hanuman', 'shiva', 'mrityunjaya', 'narayana', 'gayatri', 'durga', 'lakshmi', 'saraswati', 'ganga', 'subrahmanya'].map(n => `audio/${n}.m4a`)];
 
 addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))));
 addEventListener('activate', e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('vratha-') && k !== VERSION && k !== RECORDINGS).map(k => caches.delete(k))))));

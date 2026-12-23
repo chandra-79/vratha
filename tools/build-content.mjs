@@ -31,7 +31,7 @@ const PLAIN = [['Vighna Nashaka Ganapati Stotram', 'Param dhama param brahma par
 const src = readFileSync(root + 'practices.js', 'utf8');
 const sa = { ganapati: G };
 for (const m of src.matchAll(/^  (\w+): \{name:'[^']*',title:'([^']*)',sa:'([^']*)'/gm)) sa[m[1]] = [[null, m[3].replaceAll('\\n', '\n')]];
-if (Object.keys(sa).length !== 12) throw new Error('Expected 12 practices, got ' + Object.keys(sa).length);
+if (Object.keys(sa).length !== 13) throw new Error('Expected 13 practices, got ' + Object.keys(sa).length);
 const dotted = (s, base) => { const ch = n => String.fromCharCode(base + n); for (let g = 0; g < 5; g++) { const a = 0x15 + g * 5 + (g > 3 ? 1 : 0); s = s.replace(new RegExp(ch(a + 4) + ch(0x4d) + `(?=[${[0, 1, 2, 3].map(k => ch(a + k)).join('')}])`, 'g'), ch(2)); } return s; };
 const SCRIPTS = {
   te: ['telugu', s => dotted(s, 0x0c00).replace(/మ్(?=[\s।॥]|$)/gm, 'ం')], kn: ['kannada', s => dotted(s, 0x0c80).replace(/ಮ್(?=[\s।॥]|$)/gm, 'ಂ')],
@@ -48,8 +48,14 @@ for (const [id, parts] of Object.entries(sa)) {
   if (id === 'ganapati') for (const [code, was, now] of [['te', 'మంగలా', 'మంగళా'], ['te', 'దేహంచ గేహంచ', 'దేహఞ్చ గేహఞ్చ'], ['kn', 'ಮಂಗಲಾ', 'ಮಂಗಳಾ'], ['ml', 'മങ്ഗലാ', 'മങ്ഗളാ']]) {
     const s = JSON.stringify(out[id][code]); if (!s.includes(was)) throw new Error('Expected ' + was); out[id][code] = JSON.parse(s.replaceAll(was, now));
   }
+  // The Telugu picture of Ganga's names writes Nalini with the retroflex l, as Kannada and Malayalam do too.
+  if (id === 'ganga') for (const [code, was, now] of [['te', 'నలినీ', 'నళినీ'], ['kn', 'ನಲಿನೀ', 'ನಳಿನೀ'], ['ml', 'നലിനീ', 'നളിനീ']]) {
+    const s = JSON.stringify(out[id][code]); if (!s.includes(was)) throw new Error('Expected ' + was); out[id][code] = JSON.parse(s.replaceAll(was, now));
+  }
   const left = JSON.stringify({ ...out[id], sa: 0 }).match(/[\u0900-\u0963]/g); if (left) throw new Error(id + ': Devanagari left over ' + [...new Set(left)]);
 }
+// The names one by one, cut from the converted verse, so that a name is always spelt as it is in the verse.
+for (const code of ['sa', ...Object.keys(SCRIPTS)]) { const words = out.ganga[code][0][1].split(/[\s।॥.]+/).filter(Boolean); words.splice(4, 1); if (words.length !== 12) throw new Error('Expected 12 names in ' + code + ', got ' + words.length); (out.ganga.names ??= {})[code] = words; }
 out.ganapati.en = PLAIN;
 writeFileSync(root + 'mantras.js', `// Made by tools/build-content.mjs from the Sanskrit. Other scripts are converted letter by letter.\nconst MANTRAS=${JSON.stringify(out).replaceAll('},"', '},\n"')};\n`);
 console.log(verses.length, 'verses,', Object.keys(out).length, 'mantras');

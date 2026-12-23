@@ -303,7 +303,7 @@ function openPlan(mode) {
   $('planIntro').textContent = change ? `${p.name}. Everything you have recorded is kept.` : mode === 'next' ? `${p.name}. The present one is kept under Earlier vows in Settings.` : `${p.name}. Choose one, or set your own.`;
   $('planSubmit').textContent = change ? 'Save' : 'Begin'; $('planStartRow').hidden = change; document.querySelector('.vows').hidden = change;
   $('planChants').value = config.chants; $('planDays').value = config.days; $('planTemple').checked = config.templeRequired; $('planStart').value = todayISO(); $('planError').textContent = '';
-  const list = activePractice === 'subrahmanya' ? [[6, 108, 'Skanda Shashti', 'six days'], ...VOWS] : VOWS;
+  const list = activePractice === 'subrahmanya' ? [[6, 108, 'Skanda Shashti', 'six days'], ...VOWS] : activePractice === 'ganga' ? [[48, 1, 'Before each bath', '48 days'], ...VOWS] : VOWS;
   $('vows').replaceChildren(...list.map(([days, chants, name, sub]) => { const b = el('button', name, { type: 'button', onclick: () => { $('planDays').value = days; $('planChants').value = chants; planSum(); } }); b.dataset.plan = days + 'x' + chants; b.append(el('small', `${sub ? sub + ', ' : ''}${chants} a day`)); return b; }));
   planSum(); openDialog('planDialog');
 }
@@ -441,8 +441,11 @@ function renderReader() {
   const parts = p.custom ? [[null, p.en]] : s === 'en' && activePractice !== 'ganapati' ? [[null, p.en]] : MANTRAS[activePractice][s];
   for (const [title, text] of parts) { if (title) box.append(el('h3', title, { lang: LANG[s] || s })); if (text) box.append(el('p', whole(text), { className: 'verse', lang: p.custom ? '' : LANG[s] || s, dir: p.custom ? 'auto' : 'ltr' })); }
   if (p.meaning) box.append(el('h3', p.custom ? 'Intention' : 'Meaning'), el('p', p.meaning, { dir: 'auto' }));
+  if (p.names) { const list = el('ol', null, { className: 'names' }); p.names.forEach(([, roman, sense], i) => { const li = el('li'), b = el('b', s === 'en' ? roman : MANTRAS[activePractice].names[s][i], { lang: LANG[s] || s }); li.append(b, el('span', s === 'en' || s === 'la' ? sense : `${roman}. ${sense}`)); list.append(li); }); box.append(el('h3', 'The names one by one'), list); }
+  if (p.how) box.append(el('h3', 'How it is recited'), ...p.how.map(t => el('p', t, { className: 'how' })));
+  if (p.sheet) { const { title, ...pic } = p.sheet; box.append(el('h3', title), el('img', null, { ...pic, loading: 'lazy', className: 'sheet' })); }
   if (activePractice === 'ganapati') { box.append(el('h3', 'The original Telugu sheet'), el('img', null, { src: 'assets/manthram-telugu.webp', width: 1646, height: 1280, loading: 'lazy', className: 'sheet', alt: 'The three Ganapati prayers in Telugu, as given on the original sheet' })); }
-  if (p.source) { const s = el('small', 'Text compared with '), link = (h, t) => el('a', t, { href: h, target: '_blank', rel: 'noopener' }); s.append(link(p.source, new URL(p.source).hostname.replace('www.', ''))); if (p.source2) s.append(' and ', link(p.source2, 'its page for the second prayer')); s.append('.'); s.dataset.tip = 'The page this text was compared with.'; box.append(s); }
+  if (p.source) { const s = el('small', 'Text compared with '), link = (h, t) => el('a', t, { href: h, target: '_blank', rel: 'noopener' }); s.append(link(p.source, new URL(p.source).hostname.replace('www.', ''))); if (p.source2) s.append(' and ', link(p.source2, 'its page for the second prayer')); p.more?.forEach(([h, t], i) => s.append(i === p.more.length - 1 ? ' and ' : ', ', link(h, t))); s.append('.'); s.dataset.tip = 'The page this text was compared with.'; box.append(s); }
   renderReaderAttachments();
 }
 function setReading(size) { size = Math.min(36, Math.max(16, Number(size) || 22)); preferences.readingSize = size; document.documentElement.style.setProperty('--read', size + 'px'); $('readingSize').value = size; savePreferences(); }

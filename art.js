@@ -164,6 +164,18 @@ const DRAW = {
         rod('M-160 0C-186 2 -192 -30 -170 -36C-158 -38 -152 -26 -162 -22', 13) + dot(-161, -23, 6, goldBall()) + dot(-179, -24, 2.4, '#3d1604') + gem(-150, 0, 4, RUBY)) +
       g(at(268, 314, -8), box(-52, -14, 104, 26, 3, '#4a1c08') + many(4, i => box(-50, -12 + i * 5.6, 100, 4.6, 1.500, i % 2 ? '#f0d9a4' : '#fff0cc')) + box(-54, -19, 108, 8, 3, down('#e8545a', '#8f1230')) + line('M-22 -19V13M22 -19V13', '#f8cd63', 3) + path('M22 -8L36 20L28 18L24 28L18 10Z', RUBY));
   },
+  ganga() { // The river coming down from the snows in three streams, with lamps set afloat
+    const boat = (x, y, s) => g(at(x, y, 0, s), oval(0, 16, 44, 7, '#ffe9a0', 'opacity=".35"') + path('M-38 -2C-30 16 -14 20 0 20S30 16 38 -2C20 4 -20 4 -38 -2Z', down('#8fd07a', '#2f7d45', '#144a2c')) + line('M-34 2Q0 18 34 2', '#d5f5b8', 1.4, 'opacity=".6"') + many(5, i => marigold(-24 + i * 12, -1 - (i % 2) * 2, 8, i % 2 ? '#c81f35' : '#e8710f', i % 2 ? '#ef4a55' : '#ffa62b', i % 2 ? '#ff9a9a' : '#ffd35e')) + flame(0, -5, .82));
+    const water = down('#5cbfc4', '#2f97a0', '#136671', '#0b4450');
+    return path('M0 0H400V260H0Z', down('#1d5a6b', '#5fa9a8', '#f3c9a4', '#ffe3bd')) + crescent(200, 66, 27, 90) + stars([[92, 92, 2.4], [128, 54, 1.6], [286, 58, 2.4], [318, 104, 1.6], [70, 138, 1.5], [336, 140, 2.2], [148, 98, 1.4], [258, 98, 1.4]]) +
+      path('M-10 270L58 158L98 206L148 126L176 158L200 108L226 156L258 122L304 204L346 156L410 268V300H-10Z', down('#ffffff', '#cfe4e6', '#7fa9ae')) + path('M200 108L226 156L258 122L304 204L346 156L410 268H330L300 232L286 262L262 204L240 236L218 190L206 214Z', '#5b8c97', 'opacity=".55"') + path('M58 158L98 206L84 214L70 240L52 206L30 236ZM148 126L176 158L160 172L146 212L132 176L112 198Z', '#7fa9ae', 'opacity=".45"') +
+      path('M-10 262C40 226 86 236 128 252S180 268 200 262S300 226 330 238S390 246 410 256V400H-10Z', down('#5fa06a', '#22603f', '#0f3a2a')) + path('M-10 292C50 262 100 282 140 292V400H-10ZM410 288C350 262 310 280 280 296V400H410Z', down('#3d8a57', '#0f3a2a')) +
+      path('M-10 312C70 292 330 292 410 312V400H-10Z', water) +
+      [['M192 246C176 262 110 258 74 276C44 290 20 298 -6 316H96C104 300 128 288 152 278C180 268 204 262 204 246Z'], ['M208 246C224 262 290 258 326 276C356 290 380 298 406 316H304C296 300 272 288 248 278C220 268 196 262 196 246Z'], ['M190 244C188 262 178 284 160 312H240C222 284 212 262 210 244Z']].map(([d]) => path(d, down('#f2fffd', '#9fe3e2', '#5cbfc4'))).join('') +
+      line('M196 252C176 268 116 268 70 296M204 252C224 268 284 268 330 296M200 254V304', '#ffffff', 2.6, 'opacity=".75"') +
+      path('M197 112C190 140 208 158 198 186C190 208 184 226 176 250H224C218 226 212 208 214 186C218 158 200 140 203 112Z', down('#ffffff', '#d4f6f4', '#a5e6e6'), 'stroke="#3f8f98" stroke-opacity=".55" stroke-width="1.8"') + line('M200 118C196 142 210 160 204 186C198 210 192 228 188 246M206 190C206 212 210 230 212 246', '#ffffff', 3) +
+      [[178, 250, 22], [200, 254, 30], [224, 250, 22]].map(([x, y, r]) => dot(x, y, r, glow(.5, .5, .5, ['#ffffff', 0, .95], ['#ffffff', 45, .45], ['#ffffff', 100, 0]))).join('') + ripples(318, '#e2fbf8', 5) + lotus(88, 348, .8) + lotus(312, 348, .8) + boat(200, 332, 1.04) + boat(146, 372, .7) + boat(254, 372, .7) + lotus(200, 392, .66, '#d8fff4', '#ffffff', '#ffffff');
+  },
   subrahmanya() { // The spear, in front of an open peacock tail
     const gold = goldRound();
     return dot(200, 190, 180, glow(.5, .5, .5, ['#ffe9a0', 0, .7], ['#9fd98a', 55, .28], ['#9fd98a', 100, 0])) + many(10, i => { const k = i - 4.5; return feather(200, 306, k * 18.500, .74, 226); }) + many(9, i => { const k = i - 4; return feather(200, 306, k * 18.500, .7, 158); }) +
@@ -179,7 +191,7 @@ const DRAW = {
 };
 const COLOURS = {
   ganapati: ['#8f2b0c', '#ffb14a'], rama: ['#12523d', '#a3dfb3'], krishna: ['#0b4a58', '#86dcd4'], hanuman: ['#93350a', '#ffa35c'], shiva: ['#284a58', '#bfdfe4'], mrityunjaya: ['#553d29', '#eccfa6'],
-  narayana: ['#774e00', '#ffd766'], gayatri: ['#99380c', '#ffcb75'], durga: ['#93141f', '#ff9c88'], lakshmi: ['#96224a', '#ffb7c1'], saraswati: ['#37594a', '#dfeedd'], subrahmanya: ['#1a5838', '#f5c159'], custom: ['#6d3a1c', '#f3ba83'],
+  narayana: ['#774e00', '#ffd766'], gayatri: ['#99380c', '#ffcb75'], durga: ['#93141f', '#ff9c88'], lakshmi: ['#96224a', '#ffb7c1'], saraswati: ['#37594a', '#dfeedd'], ganga: ['#14595a', '#a5ece2'], subrahmanya: ['#1a5838', '#f5c159'], custom: ['#6d3a1c', '#f3ba83'],
 };
 // The ground behind every symbol: a lamp-lit wall with a carved lotus wheel
 const ground = (deep, light) => { const rim = i => `rotate(${r1(i * 15)})`;

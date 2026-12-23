@@ -1,6 +1,8 @@
 # Spoken mantra guides
 
-The eleven `.m4a` files are synthetic spoken guides, generated locally using the macOS Hindi voice **Lekha** at 105 words per minute and converted to AAC with `afconvert`. They are not recordings of a singer or traditional Vedic recitation. The interface labels them accordingly.
+The `.m4a` files are synthetic spoken guides, generated locally using the macOS Hindi voice **Lekha** at 105 words per minute and converted to AAC with `afconvert`. They are not recordings of a singer or traditional Vedic recitation. The interface labels them accordingly.
+
+`ganga.m4a` uses the Telugu voice **Geeta** at 120 words per minute, because the Hindi voice drops short vowels inside Sanskrit words. No recording of this verse with an open licence was found (Internet Archive, 2026-12-24).
 
 Each file contains exactly one repetition of the matching Devanagari text in `practices.js`. The audio player repeats it up to the shared daily target; only a completed recording increments the selected practice's count.
 

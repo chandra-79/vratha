@@ -7,7 +7,7 @@ Run it: `python3 -m http.server 8765 --bind 127.0.0.1`, then open http://127.0.0
 | File | What it holds |
 |---|---|
 | `index.html`, `app.css`, `app.js` | the page, its look, and counting, days, recordings and dialogs |
-| `practices.js` | the twelve practices and the rules for saved progress |
+| `practices.js` | the thirteen practices and the rules for saved progress |
 | `custom-practices.js` | a person's own mantras, with files kept in IndexedDB |
 | `art.js` | the picture and colours of each practice, drawn by code |
 | `mantras.js`, `verses.js` | made by `tools/build-content.mjs`; do not edit by hand |
