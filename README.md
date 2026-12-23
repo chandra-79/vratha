@@ -11,6 +11,7 @@ Run it: `python3 -m http.server 8765 --bind 127.0.0.1`, then open http://127.0.0
 | `custom-practices.js` | a person's own mantras, with files kept in IndexedDB |
 | `art.js` | the picture and colours of each practice, drawn by code |
 | `mantras.js`, `verses.js` | made by `tools/build-content.mjs`; do not edit by hand |
+| `chiku.js` | the helper, a palm squirrel; its name, drawing and lines. Loaded last |
 | `sw.js` | offline use |
 
 ## Rules to keep
@@ -19,8 +20,10 @@ Run it: `python3 -m http.server 8765 --bind 127.0.0.1`, then open http://127.0.0
 - Progress is never put in a cookie. Older cookies are read once, merged if newer, and removed.
 - Every release: raise the number in `sw.js` (`VERSION` and each `?v=`) and in `index.html`.
 - The service worker must not claim a page on its first visit. That is what used to cut recordings off.
+- Every new control needs a `data-tip`: one line, twelve words at most. `node tests/chiku.cjs <address> <folder with node_modules>` checks this and the helper's other promises.
+- The helper keeps to `vratha_helper` in localStorage: settings, counts of features used and the usual hour. `choose()` takes the situation and gives at most one line; add new situations there and to the table in the test. Practice is never a score: no streaks, no guilt. It never goes into saved copies or pictures, and stays away while someone counts, listens or types.
 - Gita verses come from the Gita Learner's checked text, in Annie Besant's English (1922). The Ganapati prayers follow the original Telugu sheet (`assets/manthram-telugu.webp`).
 
 Link to a practice with `?practice=shiva`. Fonts: Rozha One, Source Sans 3 and Tiro Telugu, all under the SIL Open Font License.
 
-Published through a Cloudflare Worker from `chandralanka-home/hosted`, not GitHub Pages.
+Published through a Cloudflare Worker from `chandralanka-home/hosted`, not GitHub Pages. A new file must be added to the list in `hosted/build.mjs` there, or offline use will fail to install.

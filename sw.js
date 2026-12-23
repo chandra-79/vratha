@@ -1,7 +1,7 @@
 // Keeps Vratha working without a connection. Change VERSION, and ?v= in index.html, with every release.
 // The page and its files are kept together as one set, so an old page never meets new code. Recordings have their own store.
-const VERSION = 'vratha-cache-v10', RECORDINGS = 'vratha-recordings-1';
-const SHELL = ['./', 'app.css?v=10', 'art.js?v=10', 'practices.js?v=10', 'mantras.js?v=10', 'verses.js?v=10', 'custom-practices.js?v=10', 'app.js?v=10', 'manifest.webmanifest', 'icon.svg', 'assets/favicon.png', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/manthram-telugu.webp', 'fonts/rozha-one-latin-400-normal.woff2', 'fonts/rozha-one-devanagari-400-normal.woff2', 'fonts/source-sans-3.woff2', 'fonts/source-sans-3-ext.woff2', 'fonts/tiro-telugu.woff2'];
+const VERSION = 'vratha-cache-v11', RECORDINGS = 'vratha-recordings-1';
+const SHELL = ['./', 'app.css?v=11', 'art.js?v=11', 'practices.js?v=11', 'mantras.js?v=11', 'verses.js?v=11', 'custom-practices.js?v=11', 'app.js?v=11', 'chiku.js?v=11', 'manifest.webmanifest', 'icon.svg', 'assets/favicon.png', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/manthram-telugu.webp', 'fonts/rozha-one-latin-400-normal.woff2', 'fonts/rozha-one-devanagari-400-normal.woff2', 'fonts/source-sans-3.woff2', 'fonts/source-sans-3-ext.woff2', 'fonts/tiro-telugu.woff2'];
 const SOUND = ['Manthram.mpeg', 'Manthram_Variation.mp3', ...['rama', 'krishna', 'hanuman', 'shiva', 'mrityunjaya', 'narayana', 'gayatri', 'durga', 'lakshmi', 'saraswati', 'subrahmanya'].map(n => `audio/${n}.m4a`)];
 
 addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))));

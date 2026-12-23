@@ -7,6 +7,8 @@ const LOCK = 'vratha-practice-write', MALA = 108;
 const practiceLock = action => navigator.locks ? navigator.locks.request(LOCK, action) : Promise.resolve().then(action);
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const tell = (what, x) => globalThis.Chiku?.hear(what, x); // the helper, once it has loaded
+
 let state = {}, config = NEW_CONFIG, lastRaw, undoEntry = null, saveFailed = false;
 let preferences = {};
 try { preferences = JSON.parse(localStorage.getItem('vratha_preferences')) || {}; } catch (_) {}
@@ -82,6 +84,7 @@ async function changeDay(d, mutate, { message = 'Saved', undo = true, celebrate 
     if (before === after) return false;
     if (undo) undoEntry = { d, before, after, cycle, id };
     saveState(); render(); announce(message);
+    if (!was && complete(d)) tell('complete');
     if (celebrate && !was && complete(d)) { let all = true; for (let i = 1; i <= config.days; i++) if (!complete(i)) { all = false; break; } if (all) finish(); else bless(d); }
     return true;
   });
@@ -121,6 +124,7 @@ async function count(fromAudio) {
   const ok = await changeDay(d, x => { if (x.date === todayISO()) setDayTotal(x, dayTotal(x) + 1, config.chants); }, { message: '' });
   if (!ok) return false;
   const n = dayTotal(day(d)), goal = n === config.chants, round = n % MALA === 0;
+  if (!complete(d)) tell('count');
   if (navigator.vibrate && preferences.haptics) navigator.vibrate(goal ? [80, 80, 80] : round ? [60, 60, 60] : 18);
   if (goal && preferences.chime) bell();
   if (goal) announce(`${n} chants. Today’s goal is reached.`); else if (round) announce(`Mala ${n / MALA} complete`); else if (n % 27 === 0 || fromAudio) announce(String(n));
@@ -173,11 +177,11 @@ function render() {
   $('mala').setAttribute('aria-label', p.name + ' beads. Count one chant');
   $('undo').disabled = !undoEntry;
   const ask = $('stageAsk'); ask.replaceChildren();
-  const button = (text, act, main) => { const b = el('button', text, { type: 'button', className: main ? 'main' : '' }); b.dataset.act = act; ask.append(b); };
-  if (!started) { button('Choose a vow', 'begin', false); }
-  else if (waiting) { button('Record temple visit', 'temple', true); }
-  else if (!d && first > todayISO()) { button('Begin today instead', 'today', true); }
-  else if (!d) { button('Begin another vow', 'next', true); }
+  const button = (text, act, main, tip) => { const b = el('button', text, { type: 'button', className: main ? 'main' : '' }); b.dataset.act = act; b.dataset.tip = tip; ask.append(b); };
+  if (!started) { { button('Choose a vow', 'begin', false, 'Ready-made lengths, or your own. Tapping the beads also works.'); if (globalThis.Chiku?.invited()) button('First steps', 'intro', false, 'Four short steps. You can leave at any of them.'); } }
+  else if (waiting) { button('Record temple visit', 'temple', true, 'The last thing today needs.'); }
+  else if (!d && first > todayISO()) { button('Begin today instead', 'today', true, 'Moves every day of the vow so today is the first.'); }
+  else if (!d) { button('Begin another vow', 'next', true, 'Keeps the finished vow and starts at day one.'); }
 
   const block = $('todayBlock'); block.hidden = !d;
   if (d) {
@@ -186,7 +190,7 @@ function render() {
     if (noteFor !== activePractice + d + state.cycleId && !noteTimer) { noteFor = activePractice + d + state.cycleId; $('dailyNote').value = x.note || ''; setText('noteState', ''); }
   }
   renderDays(d); renderProgress(); renderNotices(d, started);
-  $('listen').hidden = !audioReady; renderAudio();
+  $('listen').hidden = !audioReady; renderAudio(); tell('render');
 }
 function renderDays(today) {
   const box = $('days'); let done = 0, temples = 0;
@@ -227,7 +231,7 @@ function renderProgress() {
 }
 function notice(title, text, actions) {
   const s = el('section', null, { className: 'notice' }), row = el('div', null, { className: 'row' });
-  actions.forEach(([label, run], i) => row.append(el('button', label, { type: 'button', className: i ? '' : 'main', onclick: run })));
+  actions.forEach(([label, run, tip], i) => { const b = el('button', label, { type: 'button', className: i ? '' : 'main', onclick: run }); b.dataset.tip = tip; row.append(b); });
   s.append(el('h2', title), el('p', text), row); return s;
 }
 let noticeKey = '';
@@ -236,16 +240,16 @@ function renderNotices(d, started) {
   const over = started && !d && last && last < todayISO();
   const key = JSON.stringify([activePractice, state.cycleId, d, open, m.first, over, saveFailed, state.lastBackup, state.backupLater, t.done >= 3, d && dayTotal(day(d)) > 0, config]);
   if (key === noticeKey) return; noticeKey = key;
-  if (saveFailed) list.push(notice('Your progress is not being saved', 'This browser is out of space or is in a private window. Save a copy now so nothing is lost.', [['Save a copy', () => act('backup')]]));
+  if (saveFailed) list.push(notice('Your progress is not being saved', 'This browser is out of space or is in a private window. Save a copy now so nothing is lost.', [['Save a copy', () => act('backup'), 'A file you can bring back later.']]));
   if (open.length) {
-    const acts = [['I said them, let me fill them in', () => openDay(open[0])]];
-    if (m.first && (!d || !dayRecorded(day(d)))) acts.push([`Pick up at day ${m.first} today`, () => pickUp(m.first)]);
-    if (config.days + open.length <= 365) acts.push([`Add ${many(open.length, 'day')} at the end`, () => addAtEnd(open.length)]);
-    acts.push(['Begin again from day 1', () => openPlan('next')], ['Leave it and carry on', () => changePlan(() => { state.missedSeen = addDays(todayISO(), -1); })]);
+    const acts = [['I said them, let me fill them in', () => openDay(open[0]), 'Opens the first missed day. Type what you said.']];
+    if (m.first && (!d || !dayRecorded(day(d)))) acts.push([`Pick up at day ${m.first} today`, () => pickUp(m.first), 'Moves the remaining days so today is next. Nothing is lost.']);
+    if (config.days + open.length <= 365) acts.push([`Add ${many(open.length, 'day')} at the end`, () => addAtEnd(open.length), 'Your vow ends a little later and keeps its full length.']);
+    acts.push(['Begin again from day 1', () => openPlan('next'), 'Keeps this vow in the list and starts fresh.'], ['Leave it and carry on', () => changePlan(() => { state.missedSeen = addDays(todayISO(), -1); }), 'Leaves those days as they are. I stop asking.']);
     list.push(notice(open.length === 1 ? `Day ${open[0]} was not completed` : `${open.length} days were not completed`, 'It happens to everyone. How would you like to go on?', acts));
-  } else if (over) list.push(notice(`Your ${many(config.days, 'day')} have ended`, `${t.done} of ${config.days} days complete, ${many(t.cycle, 'chant')} said.`, [['See the summary', finish], ['Begin another vow', () => openPlan('next')]]));
+  } else if (over) list.push(notice(`Your ${many(config.days, 'day')} have ended`, `${t.done} of ${config.days} days complete, ${many(t.cycle, 'chant')} said.`, [['See the summary', finish, 'Every chant and day of this vow on one page.'], ['Begin another vow', () => openPlan('next'), 'Keeps the finished vow and starts at day one.']]));
   const asked = [state.lastBackup?.slice(0, 10), state.backupLater].filter(Boolean).sort().at(-1);
-  if (!saveFailed && t.done >= 3 && (!asked || dayNumber(todayISO()) - dayNumber(asked) >= 21)) list.push(notice('Keep a copy of your progress', 'It lives only in this browser. A copy takes a second and can be brought back on any phone.', [['Save a copy', () => act('backup-all')], ['Not now', () => changePlan(() => { state.backupLater = todayISO(); })]]));
+  if (!saveFailed && t.done >= 3 && (!asked || dayNumber(todayISO()) - dayNumber(asked) >= 21)) list.push(notice('Keep a copy of your progress', 'It lives only in this browser. A copy takes a second and can be brought back on any phone.', [['Save a copy', () => act('backup-all'), 'Every practice in one file. It takes a second.'], ['Not now', () => changePlan(() => { state.backupLater = todayISO(); }), 'I ask again in three weeks.']]));
   $('notices').replaceChildren(...list);
 }
 const pickUp = f => changePlan(() => { const by = dayNumber(todayISO()) - dayNumber(day(f).date); for (let i = f; i <= config.days; i++) if (day(i).date) day(i).date = addDays(day(i).date, by); }, `Today is day ${f}.`);
@@ -379,6 +383,7 @@ function finish() {
 let wakeLock = null, inFocus = false;
 async function setFocus(on) {
   if (on === inFocus) return; inFocus = on; document.body.classList.toggle('focus', on); $('leaveFocus').hidden = !on;
+  tell('focus');
   if (on) { scrollTo(0, 0); $('mala').focus({ preventScroll: true }); keepAwake(); } else { wakeLock?.release().catch(() => {}); wakeLock = null; $('focus').focus({ preventScroll: true }); }
 }
 async function keepAwake() { try { const w = await navigator.wakeLock?.request('screen'); if (inFocus || audioRun) wakeLock = w; else w?.release(); } catch (_) {} }
@@ -395,7 +400,7 @@ const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('
 function chosenRecording() { const p = PRACTICES[activePractice]; return p.custom ? customAudioURL : $('audioVersion').value === '2' && p.audio2 ? p.audio2 : p.audio; }
 function setRecording() { stopAudio(); if (rescued) URL.revokeObjectURL(rescued); rescued = null; const src = chosenRecording(); if (src) player.src = src; else player.removeAttribute('src'); }
 function renderAudio() {
-  const on = Boolean(audioRun); $('listen').lastElementChild.textContent = on ? 'Pause' : 'Listen'; $('listen').querySelector('path').setAttribute('d', on ? 'M8 5v14M16 5v14' : 'M7 5v14l12-7Z'); $('play').textContent = on ? 'Pause' : 'Play and count';
+  const on = Boolean(audioRun); $('listen').lastElementChild.textContent = on ? 'Pause' : 'Listen'; $('listen').querySelector('path').setAttribute('d', on ? 'M8 5v14M16 5v14' : 'M7 5v14l12-7Z'); $('play').textContent = on ? 'Pause' : 'Play and count'; tell('audio');
 }
 function stopAudio() { audioRun = null; clearTimeout(gapTimer); player.pause(); renderAudio(); if (!inFocus) { wakeLock?.release().catch(() => {}); wakeLock = null; } }
 async function playAudio() {
@@ -414,9 +419,9 @@ async function start(run) {
 }
 player.addEventListener('error', async () => { // fetch the whole file and carry on from it
   const run = audioRun, src = chosenRecording(); if (!run) return;
-  if (rescued || !src || src.startsWith('blob:')) { stopAudio(); toast('This recording cannot be played here. Counting by hand still works.'); return; }
+  if (rescued || !src || src.startsWith('blob:')) { stopAudio(); tell('stuck', 'sound'); toast('This recording cannot be played here. Counting by hand still works.'); return; }
   try { const at = player.currentTime, r = await fetch(src); if (!r.ok) throw 0; rescued = URL.createObjectURL(await r.blob()); if (audioRun !== run) return; player.src = rescued; player.currentTime = at || 0; await start(run); }
-  catch (_) { if (audioRun === run) { stopAudio(); toast('The recording could not be loaded. Check your connection and try again.'); } }
+  catch (_) { if (audioRun === run) { stopAudio(); tell('stuck', 'sound'); toast('The recording could not be loaded. Check your connection and try again.'); } }
 });
 player.addEventListener('ended', async () => {
   const run = audioRun; if (!run) return;
@@ -437,7 +442,7 @@ function renderReader() {
   for (const [title, text] of parts) { if (title) box.append(el('h3', title, { lang: LANG[s] || s })); if (text) box.append(el('p', whole(text), { className: 'verse', lang: p.custom ? '' : LANG[s] || s, dir: p.custom ? 'auto' : 'ltr' })); }
   if (p.meaning) box.append(el('h3', p.custom ? 'Intention' : 'Meaning'), el('p', p.meaning, { dir: 'auto' }));
   if (activePractice === 'ganapati') { box.append(el('h3', 'The original Telugu sheet'), el('img', null, { src: 'assets/manthram-telugu.webp', width: 1646, height: 1280, loading: 'lazy', className: 'sheet', alt: 'The three Ganapati prayers in Telugu, as given on the original sheet' })); }
-  if (p.source) { const s = el('small', 'Text compared with '), link = (h, t) => el('a', t, { href: h, target: '_blank', rel: 'noopener' }); s.append(link(p.source, new URL(p.source).hostname.replace('www.', ''))); if (p.source2) s.append(' and ', link(p.source2, 'its page for the second prayer')); s.append('.'); box.append(s); }
+  if (p.source) { const s = el('small', 'Text compared with '), link = (h, t) => el('a', t, { href: h, target: '_blank', rel: 'noopener' }); s.append(link(p.source, new URL(p.source).hostname.replace('www.', ''))); if (p.source2) s.append(' and ', link(p.source2, 'its page for the second prayer')); s.append('.'); s.dataset.tip = 'The page this text was compared with.'; box.append(s); }
   renderReaderAttachments();
 }
 function setReading(size) { size = Math.min(36, Math.max(16, Number(size) || 22)); preferences.readingSize = size; document.documentElement.style.setProperty('--read', size + 'px'); $('readingSize').value = size; savePreferences(); }
@@ -511,7 +516,7 @@ $('importFile').addEventListener('change', async e => {
     if (clash.length && !await ask('Replace what is here?', `This copy holds ${names.join(', ')}. What this browser now has for ${clash.map(x => x.customPractice?.name || PRACTICES[x.practiceId || 'ganapati'].name).join(', ')} will be replaced.`, [['Replace', true, 'main'], ['Keep what is here', false]])) return;
     for (const x of list) await restorePracticeBackup(x);
     document.querySelectorAll('dialog[open]').forEach(x => x.close()); refreshCustomRegistry(); saveFailed = false; await switchPractice(list.length === 1 ? list[0].practiceId || 'ganapati' : activePractice); toast(`Brought back: ${names.join(', ')}.`, 5000);
-  } catch (error) { toast(error.message, 7000); }
+  } catch (error) { tell('stuck', 'file'); toast(error.message, 7000); }
 });
 async function reset() {
   const name = PRACTICES[activePractice].name; if (!await ask(`Erase ${name}?`, 'Its counts, notes and earlier vows will be removed from this browser. This cannot be undone.', [['Save a copy first', 'copy', 'main'], ['Erase', true, 'danger'], ['Keep it', false]]).then(a => a === 'copy' ? backup(false).then(() => false) : a)) return;
@@ -591,6 +596,9 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
   state.sharedCountMigrated = true; saveState();
 }
 themeButton(); configurePractice(); render();
+
+// The helper comes last, when the page is ready and idle.
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=11' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {
