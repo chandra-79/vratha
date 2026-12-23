@@ -149,7 +149,7 @@ function drawMala() {
     const R = 184, gap = size > 60 ? .1 : .15, step = size > 1 ? (Math.PI * 2 - gap * 2) / (size - 1) : 0, r = Math.min(10.5, step ? R * step * .44 : 10.5);
     let s = `<circle class="thread" cx="200" cy="200" r="${R}"/>`;
     for (let i = 0; i < size; i++) { const a = size > 1 ? gap + i * step : Math.PI; s += `<circle class="bead" cx="${(200 + Math.sin(a) * R).toFixed(1)}" cy="${(200 - Math.cos(a) * R).toFixed(1)}" r="${r.toFixed(1)}"/>`; }
-    $('malaArt').innerHTML = `<svg viewBox="-4 -4 408 408" aria-hidden="true"><path class="tassel" d="M200 24v22M194 26l-4 19M206 26l4 19"/>${s}<circle class="guru" cx="200" cy="16" r="11"/></svg><span class="face"></span><span class="halo"></span>`;
+    $('malaArt').innerHTML = `<svg viewBox="-4 -4 408 408" aria-hidden="true"><defs><radialGradient id="beadOff" cx=".35" cy=".3" r=".8"><stop offset="0" class="b1"/><stop offset="1" class="b2"/></radialGradient><radialGradient id="beadOn" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fffdf2"/><stop offset=".45" class="b3"/><stop offset="1" class="b4"/></radialGradient><radialGradient id="beadGuru" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff9a86"/><stop offset=".45" stop-color="#cf2a1c"/><stop offset="1" stop-color="#6d0c10"/></radialGradient></defs>${s}<path class="tassel" d="M200 27v23M195.500 28l-4.500 21M204.500 28l4.500 21M192 28l-7 17M208 28l7 17"/><rect class="cap" x="191" y="24" width="18" height="6" rx="3"/><circle class="guru" cx="200" cy="15" r="12"/></svg><span class="face"></span><span class="halo"></span>`;
     beads = [...$('malaArt').querySelectorAll('.bead')]; artKey = '';
   }
   const art = activePractice + (coverURL || '');
@@ -480,7 +480,7 @@ function openChooser() {
   $('gallery').replaceChildren(...Object.entries(PRACTICES).map(([id, p]) => {
     const st = id === activePractice ? state : readState(id), c = getPracticeConfig(st); let done = 0, any = false; for (let d = 1; d <= c.days; d++) { if (dayIsComplete(st['d' + d], c)) done++; any ||= Boolean(st['d' + d]?.date); }
     const b = el('button', null, { type: 'button', onclick: async () => { $('chooserDialog').close(); await switchPractice(id); scrollTo(0, 0); } }), disc = el('span', null, { className: 'disc' });
-    disc.innerHTML = medallion(id); if (id === activePractice) b.setAttribute('aria-current', 'true'); b.append(disc, el('b', p.name), el('small', any ? `${done} of ${c.days} days` : 'Not begun'));
+    disc.append(el('img', null, { src: 'data:image/svg+xml,' + encodeURIComponent(medallion(id)), alt: '' })); if (id === activePractice) b.setAttribute('aria-current', 'true'); b.append(disc, el('b', p.name), el('small', any ? `${done} of ${c.days} days` : 'Not begun'));
     if (p.custom) mediaStore(id).then(m => { if (m?.cover) { const u = URL.createObjectURL(m.cover.blob); disc.replaceChildren(el('img', null, { src: u, alt: '', onload: () => URL.revokeObjectURL(u) })); } }).catch(() => {});
     return b;
   })); openDialog('chooserDialog');
@@ -598,7 +598,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=11' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=12' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {
