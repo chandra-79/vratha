@@ -110,7 +110,7 @@ async function deleteCustomPractice() {
   try {
     stopAudio();
     await practiceLock(async()=>{
-      await mediaStore(id,undefined,true);
+      await mediaStore(id,undefined,true);await mediaStore(VOICE+id,undefined,true);voices.delete(id);
       localStorage.removeItem(CUSTOM_PREFIX+id);localStorage.removeItem(practiceStorageKey(id));
       document.cookie=practiceCookieKey(id)+'=; max-age=0; path=/';
       delete PRACTICES[id];
@@ -130,8 +130,8 @@ async function configurePracticeMedia() {
     if(generation!==mediaGeneration||id!==activePractice)return;
     currentPracticeMedia=media;
     for(const item of mediaEntries(media)) {item.url=URL.createObjectURL(item.blob);mediaURLs.push(item.url);}
-    coverURL=media.cover?.url||null;customAudioURL=media.audio?.url||null;audioReady=Boolean(media.audio);
-    setRecording();render();if(document.getElementById('readerDialog').open)renderReader();
+    coverURL=media.cover?.url||null;customAudioURL=media.audio?.url||null;audioReady=Boolean(media.audio||voiceNow);
+    setRecording();render();globalThis.showVoice?.();if(document.getElementById('readerDialog').open)renderReader();
   } catch(error) {if(generation===mediaGeneration)toast(error.message);}
 }
 function renderReaderAttachments() {
@@ -152,6 +152,7 @@ function fileAsDataURL(blob) {
 async function portablePracticeBackup(data,id,files=true) {
   const snapshot=structuredClone(data);snapshot.practiceId=id;
   const most=getPracticeConfig(snapshot).days;for(const k of Object.keys(snapshot))if(/^d\d+$/.test(k)&&+k.slice(1)>most)delete snapshot[k];
+  if(files&&voices.has(id)){const voice=await voiceForCopy(id);if(voice)snapshot.voice=voice;}
   if(!PRACTICES[id]?.custom)return snapshot;
   snapshot.customPractice=customDefinition(PRACTICES[id]);
   if(!files)return snapshot;
@@ -180,7 +181,8 @@ async function restorePracticeBackup(data,join=false) {
   if(definition&&(definition.id!==id||!validCustomPractice(definition)))throw new Error('Invalid category definition.');
   const media=!definition?null:data.media===undefined?await mediaStore(id)||emptyMedia():await decodeBackupMedia(data.media);
   if(definition&&!definition.en&&!media.references.length&&!media.audio)throw new Error('This category has no mantra content.');
-  let clean=structuredClone(data);delete clean.customPractice;delete clean.media;delete clean.lastBackup;
+  const voice=data.voice?await voiceFromCopy(data.voice):null;
+  let clean=structuredClone(data);delete clean.customPractice;delete clean.voice;delete clean.media;delete clean.lastBackup;
   stopAudio();
   await practiceLock(async()=>{
     const previousDefinition=definition?localStorage.getItem(CUSTOM_PREFIX+id):null;
@@ -203,6 +205,7 @@ async function restorePracticeBackup(data,join=false) {
     }
     refreshCustomRegistry();
   });
+  if(voice&&!(join&&voices.has(id))){await mediaStore(VOICE+id,voice);voices.add(id);(preferences.mine??={})[id]=true;savePreferences();}
   return true;
 }
 document.getElementById('customPracticeForm').addEventListener('submit',saveCustomPractice);

@@ -155,14 +155,18 @@ body:has(.corner.talk:not(.away)) .toast{bottom:calc(110px + env(safe-area-inset
 @media(prefers-reduced-motion:reduce){.tiles .disc img{transition:none}}
 
 /* Depth. One light, from above and a little to the left. --rx and --ry follow the pointer (app.js, Depth). */
-:root{--lift:0 1px 0 rgb(255 255 255/.75) inset,0 2px 0 var(--line),0 5px 12px rgb(80 45 15/.14);--raise:0 1px 0 rgb(255 255 255/.8) inset,0 3px 0 var(--line),0 14px 30px rgb(80 45 15/.18)}
-[data-theme=dark]{--lift:0 1px 0 rgb(255 240 215/.12) inset,0 2px 0 #0a0604,0 6px 14px rgb(0 0 0/.42);--raise:0 1px 0 rgb(255 240 215/.13) inset,0 3px 0 #0a0604,0 18px 36px rgb(0 0 0/.5)}
-button:where(:not(.mala,.day,.sample,#chikuSeat,.toast button,.foot button,.gallery button)){box-shadow:var(--lift);transition:transform .12s,box-shadow .12s,border-color .12s}
-button:where(:not(.mala,.day,.sample,#chikuSeat,.toast button,.foot button,.gallery button,.tiles button,:disabled)):active{transform:translateY(2px);box-shadow:0 1px 3px rgb(0 0 0/.35) inset}
-.stage button:not(.mala,:active){box-shadow:0 1px 0 rgb(255 240 215/.2) inset,0 3px 0 rgb(8 3 1/.55),0 8px 18px rgb(0 0 0/.32)}
-.notice{box-shadow:var(--raise)} .temple{box-shadow:var(--raise)!important}
-input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea{box-shadow:0 2px 5px rgb(0 0 0/.16) inset}
-.goalbar>div{box-shadow:0 2px 4px rgb(0 0 0/.35) inset} .goalbar i{box-shadow:0 2px 0 rgb(255 255 255/.4) inset,0 -3px 4px rgb(80 30 0/.35) inset}
+:root{--rim:rgb(255 255 255/.85);--side:color-mix(in srgb,var(--line),#6b3a10 14%);--cast:0 8px 18px rgb(75 45 18/.2);--float:0 14px 30px rgb(75 45 18/.22);--cut:0 2px 5px rgb(75 45 18/.22) inset,0 -1px 0 rgb(255 255 255/.7) inset;--key:#8a3a10;--key-side:#561f06;--key-top:color-mix(in srgb,var(--key),#fff 13%)}
+[data-theme=dark]{--rim:rgb(255 255 255/.12);--side:#0b0705;--cast:0 8px 18px rgb(0 0 0/.32);--float:0 14px 30px rgb(0 0 0/.38);--cut:0 2px 5px rgb(0 0 0/.45) inset,0 -1px 0 rgb(255 255 255/.08) inset;--key:#ffb866;--key-side:#a8641c;--key-top:color-mix(in srgb,var(--key),#fff 26%)}
+/* The shared look for all of Chandra's apps: 14 px buttons and panels, 16 px tiles, a 3 px edge below, and pressing pushes down onto it. */
+button:where(:not(.mala,.day,.sample,#chikuSeat,.toast button,.foot button,.gallery button)){border-radius:14px;border-color:transparent;background:linear-gradient(color-mix(in srgb,var(--card),#fff 7%),var(--card));box-shadow:0 1px 0 var(--rim) inset,0 3px 0 var(--side),0 6px 12px rgb(0 0 0/.18);transition:translate .12s,box-shadow .12s,border-color .12s}
+button.main{background:linear-gradient(var(--key-top),var(--key));border-color:transparent;box-shadow:0 1px 0 rgb(255 255 255/.4) inset,0 3px 0 var(--key-side),0 8px 16px rgb(0 0 0/.26)}
+button.danger{border-color:var(--bad)}
+button:where(:not(.mala,.day,.sample,#chikuSeat,.toast button,.foot button,.gallery button,.tiles button,:disabled)):active{translate:0 3px;box-shadow:0 2px 4px rgb(0 0 0/.3) inset}
+.stage button:not(.mala){background:linear-gradient(rgb(52 30 18/.72),rgb(20 9 4/.72));border-color:transparent} .stage button:not(.mala,:active){box-shadow:0 1px 0 rgb(255 240 215/.24) inset,0 3px 0 rgb(8 3 1/.62),0 8px 18px rgb(0 0 0/.3)} .stage button.main:not(:active){box-shadow:0 1px 0 rgb(255 255 255/.5) inset,0 3px 0 color-mix(in srgb,var(--light),#000 48%),0 8px 18px rgb(0 0 0/.3)!important}
+.notice{border-radius:14px;border-color:transparent;border-top-color:var(--mark);box-shadow:0 3px 0 var(--side),var(--float)} .temple{border-radius:16px;box-shadow:0 1px 0 var(--rim) inset,0 2px 0 var(--side),var(--cast)}
+@media(hover:hover){.temple:hover:not(:active){translate:0 -2px;box-shadow:0 1px 0 var(--rim) inset,0 4px 0 var(--side),var(--float)}}
+input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea{box-shadow:var(--cut)}
+.goalbar>div{box-shadow:var(--cut)} .goalbar i{box-shadow:0 2px 0 rgb(255 255 255/.4) inset,0 -3px 4px rgb(80 30 0/.35) inset}
 .week i{box-shadow:7px 0 8px -5px rgb(255 255 255/.3) inset,-9px 0 12px -5px rgb(0 0 0/.42) inset,0 6px 10px rgb(0 0 0/.2)}
 .day{box-shadow:0 3px 6px rgb(0 0 0/.26)} .day::before{box-shadow:0 2px 2px rgb(255 255 255/.16) inset,0 -4px 7px rgb(0 0 0/.18) inset}
 
@@ -175,9 +179,9 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea
 .mala:active #malaArt .face{transform:translateZ(-14px) scale(.98)}
 
 @property --rise{syntax:'<number>';inherits:false;initial-value:0}
-.tiles button{position:relative;box-shadow:var(--raise)!important;transform-style:preserve-3d;transform:perspective(1000px) translateY(calc(var(--rise)*34px)) rotateX(calc(var(--rx,0deg) + var(--rise)*30deg)) rotateY(var(--ry,0deg)) translateZ(calc(var(--up,0px) - var(--rise)*70px));transition:transform .22s ease-out!important}
+.tiles button{position:relative;border-radius:16px;box-shadow:0 1px 0 var(--rim) inset,0 2px 0 var(--side),var(--cast);transform-style:preserve-3d;transform:perspective(1000px) translateY(calc(var(--rise)*24px)) rotateX(calc(var(--rx,0deg) + var(--rise)*16deg)) rotateY(var(--ry,0deg)) translateZ(calc(var(--up,0px) - var(--rise)*30px));transition:transform .22s ease-out,box-shadow .18s}
 .tiles button::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:radial-gradient(circle at var(--mx,50%) var(--my,30%),rgb(255 246 220/.3),transparent 58%);transition:opacity .2s}
-.tiles button:is(:hover,:focus-visible){--up:26px;z-index:1} .tiles button:hover::after{opacity:1} .tiles button:active{--up:6px}
+.tiles button:is(:hover,:focus-visible){--up:18px;z-index:1;box-shadow:0 1px 0 var(--rim) inset,0 4px 0 var(--side),var(--float)} .tiles button:hover::after{opacity:1} .tiles button:active{--up:6px}
 .tiles button:hover img{transform:scale(1.07) translate(calc(var(--ry-n,0)*-.5%),calc(var(--rx-n,0)*.5%))}
 @supports(animation-timeline:view()){.tiles button{animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 85%}}
 @keyframes rise{from{--rise:1}to{--rise:0}}
@@ -186,3 +190,13 @@ dialog{border-top:1px solid rgb(255 255 255/.16)} /* never a transform here: the
 #blessArt,#finishArt{box-shadow:0 0 0 4px #f0b458,0 0 0 9px #8a4a10,0 18px 34px rgb(0 0 0/.45)}
 .gallery .disc{box-shadow:0 8px 16px rgb(0 0 0/.34)} .gallery button:hover .disc{transform:translateY(-6px) scale(1.04)}
 @media(prefers-reduced-motion:reduce){.tiles button,.tiles button:hover{--up:0px}.tiles button:hover img{transform:none}}
+
+/* Your voice, and reading along */
+.voice{justify-content:center;margin-top:8px} body.focus .voice{display:none} @media(min-width:860px){.voice{justify-content:flex-start}}
+.lines{font:400 clamp(20px,5vw,26px)/1.5 Show,serif;max-height:34vh;overflow-y:auto;display:grid;gap:6px;scroll-padding:40px} .lines .line{padding:4px 12px;border-left:4px solid transparent;border-radius:4px 10px 10px 4px} .lines .now{border-color:var(--mark);background:color-mix(in srgb,var(--mark) 14%,var(--card))}
+.lines.big{font-size:clamp(25px,6.4vw,38px);max-height:56vh} .lines.big span{color:var(--soft);transition:color .15s} .lines.big .said{color:var(--mark)}
+.rectime{font:400 40px/1 Show,serif;font-variant-numeric:lining-nums tabular-nums} .rectime::before{content:'';display:inline-block;width:16px;height:16px;margin-right:12px;border-radius:50%;background:#d2321f;animation:live 1.4s ease-in-out infinite} @keyframes live{50%{opacity:.35}}
+#hear{width:100%} .bottom{align-items:center} #alongNote:empty,#alongCount:empty{display:none}
+.toast{border-radius:14px;box-shadow:0 1px 0 rgb(255 240 215/.2) inset,0 3px 0 #0b0705,0 14px 30px rgb(0 0 0/.4)} #vows [aria-pressed=true]{border-color:var(--mark);background:color-mix(in srgb,var(--mark) 16%,var(--card))} .temple[aria-pressed=true]{border-color:var(--mark);background:color-mix(in srgb,var(--mark) 16%,var(--card))}
+input[type=range]{appearance:none;-webkit-appearance:none;background:none} input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:var(--line);box-shadow:var(--cut)} input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:var(--line);box-shadow:var(--cut)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-8px;border:0;border-radius:50%;background:radial-gradient(circle at 36% 28%,#ffeccd,#ffb14a 42%,#8a3a10);box-shadow:0 5px 9px rgb(0 0 0/.45)} input[type=range]::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:radial-gradient(circle at 36% 28%,#ffeccd,#ffb14a 42%,#8a3a10)}

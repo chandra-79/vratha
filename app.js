@@ -397,7 +397,7 @@ function bless(d) {
   $('blessArt').replaceChildren(el('img', null, { src: artURL(), alt: '' })); $('blessTitle').textContent = `Day ${d} is complete`;
   $('blessLine').textContent = `${many(dayTotal(day(d)), 'chant')} said. ${n === 1 ? 'One day' : n + ' days'} left.`;
   $('blessSa').textContent = whole(sa); $('blessEn').textContent = en; $('blessRef').textContent = `Bhagavad Gita ${ref}`; $('blessRef').href = `https://gita-learner.chandralanka.com/#${ref}`;
-  stopAudio(); openDialog('blessDialog');
+  if (audioRun?.counts) stopAudio(); openDialog('blessDialog');
 }
 function finish() {
   const t = tallies(), all = t.done === config.days; stopAudio(); setFocus(false);
@@ -422,25 +422,31 @@ document.addEventListener('keydown', e => {
 });
 
 // ── Recordings: one full playing counts one chant ──
+let voiceNow = null; // { url, seconds, marks }: the person's own recording for this practice. The rest is in voice.js.
+const voices = new Set(), usesVoice = () => Boolean(voiceNow && preferences.mine?.[activePractice]);
 const player = $('player'); let audioReady = true, audioRun = null, gapTimer = null, rescued = null;
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('vratha-playback') : null; if (channel) channel.onmessage = () => stopAudio();
-function chosenRecording() { const p = PRACTICES[activePractice]; return p.custom ? customAudioURL : $('audioVersion').value === '2' && p.audio2 ? p.audio2 : p.audio; }
+function chosenRecording() { const p = PRACTICES[activePractice]; if (voiceNow && (usesVoice() || (p.custom && !customAudioURL))) return voiceNow.url; return p.custom ? customAudioURL : preferences.version === '2' && p.audio2 ? p.audio2 : p.audio; }
 function setRecording() { stopAudio(); if (rescued) URL.revokeObjectURL(rescued); rescued = null; const src = chosenRecording(); if (src) player.src = src; else player.removeAttribute('src'); }
 function renderAudio() {
-  const on = Boolean(audioRun); $('listen').lastElementChild.textContent = on ? 'Pause' : 'Listen'; $('listen').querySelector('path').setAttribute('d', on ? 'M8 5v14M16 5v14' : 'M7 5v14l12-7Z'); $('play').textContent = on ? 'Pause' : 'Play and count'; tell('audio');
+  const on = Boolean(audioRun); $('listen').lastElementChild.textContent = on ? 'Pause' : 'Listen'; $('listen').querySelector('path').setAttribute('d', on ? 'M8 5v14M16 5v14' : 'M7 5v14l12-7Z'); $('play').textContent = on ? 'Pause' : $('countPlays').checked ? 'Play and count' : 'Play in the background'; globalThis.alongState?.(); tell('audio');
 }
 function stopAudio() { audioRun = null; clearTimeout(gapTimer); player.pause(); renderAudio(); if (!inFocus) { wakeLock?.release().catch(() => {}); wakeLock = null; } }
 async function playAudio() {
   if (audioRun) return stopAudio();
-  if (!begun() && await changePlan(() => { layOut(todayISO()); })) sayBegun();
-  if (!todayIndex()) { toast('There is no day of your vow today.'); return; }
+  const counts = $('countPlays').checked;
+  if (counts && !begun() && await changePlan(() => { layOut(todayISO()); })) sayBegun();
+  if (counts && !todayIndex()) { toast('There is no day of your vow today. Turn off counting to listen anyway.', 5000); return; }
   if (!player.getAttribute('src')) setRecording();
-  const run = audioRun = { id: activePractice, date: todayISO(), cycle: state.cycleId }; channel?.postMessage('playing'); renderAudio(); keepAwake();
+  const run = audioRun = { counts, id: activePractice, date: todayISO(), cycle: state.cycleId }; channel?.postMessage('playing'); renderAudio(); keepAwake();
   if (navigator.mediaSession) { navigator.mediaSession.metadata = new MediaMetadata({ title: PRACTICES[run.id].title, artist: 'Vratha', artwork: [{ src: 'assets/icon-512.png', sizes: '512x512', type: 'image/png' }] }); navigator.mediaSession.setActionHandler('pause', stopAudio); navigator.mediaSession.setActionHandler('play', () => { if (!audioRun) playAudio(); }); }
   if (player.ended) player.currentTime = 0;
   await start(run);
 }
+// Without counting it repeats by itself, which goes on playing with the screen locked.
+const setLoop = () => { player.loop = Boolean(audioRun && !audioRun.counts && $('audioGap').value === '0' && !$('stopAfter').checked); };
 async function start(run) {
+  setLoop();
   player.playbackRate = Number($('audioSpeed').value) || 1;
   try { await player.play(); } catch (error) { if (audioRun === run && error.name !== 'AbortError' && error.name !== 'NotSupportedError' && !player.error) { stopAudio(); toast('Tap Listen once more to play.'); } }
 }
@@ -452,13 +458,14 @@ player.addEventListener('error', async () => { // fetch the whole file and carry
 });
 player.addEventListener('ended', async () => {
   const run = audioRun; if (!run) return;
-  if (run.id !== activePractice || run.date !== todayISO() || run.cycle !== state.cycleId) return stopAudio();
-  await count(true);
+  if (run.counts && (run.id !== activePractice || run.date !== todayISO() || run.cycle !== state.cycleId)) return stopAudio();
+  if (run.counts) await count(true);
   if (audioRun !== run) return;
-  if ($('stopAfter').checked || dayTotal(day(todayIndex())) === config.chants) return stopAudio();
+  if ($('stopAfter').checked || (run.counts && dayTotal(day(todayIndex())) === config.chants)) return stopAudio();
   gapTimer = setTimeout(() => { if (audioRun === run) { player.currentTime = 0; start(run); } }, Number($('audioGap').value) * 1000);
 });
-for (const [id, key] of [['audioSpeed', 'speed'], ['audioGap', 'gap'], ['audioVersion', 'version']]) $(id).addEventListener('change', () => { preferences[key] = $(id).value; savePreferences(); if (id === 'audioVersion') setRecording(); player.playbackRate = Number($('audioSpeed').value) || 1; });
+for (const [id, key] of [['audioSpeed', 'speed'], ['audioGap', 'gap'], ['audioVersion', 'version']]) $(id).addEventListener('change', () => { if (id === 'audioVersion') { const me = $(id).value === 'me'; if (me) (preferences.mine ??= {})[activePractice] = true; else { if (preferences.mine) delete preferences.mine[activePractice]; preferences.version = $(id).value; } savePreferences(); setRecording(); hintVoice(); } else { preferences[key] = $(id).value; savePreferences(); setLoop(); } player.playbackRate = Number($('audioSpeed').value) || 1; });
+$('stopAfter').addEventListener('change', setLoop);
 $('completionSound').addEventListener('change', e => { preferences.chime = e.target.checked; savePreferences(); if (e.target.checked) bell(); });
 $('hapticFeedback').addEventListener('change', e => { preferences.haptics = e.target.checked; savePreferences(); if (e.target.checked) navigator.vibrate?.(40); });
 
@@ -494,10 +501,8 @@ function dress() {
 }
 function paintBar() { document.querySelector('meta[name=theme-color]').content = blend((COLOURS[activePractice] || COLOURS.custom)[0], '#0e0704', .5); }
 function configurePractice() {
-  const p = PRACTICES[activePractice]; dress(); $('editCustom').hidden = !p.custom; $('versionRow').hidden = !p.audio2;
-  $('audioVersion').value = p.audio2 && preferences.version === '2' ? '2' : '1'; audioReady = !p.custom;
-  $('listenHint').textContent = p.custom ? 'Your own recording. Each time it finishes, one chant is counted.' : p.audio2 ? 'Each time the recording finishes, one chant is counted. It stops at your goal.' : 'A computer voice, as a guide to pronunciation. Each time it finishes, one chant is counted.';
-  configurePracticeMedia(); if (!p.custom) setRecording(); renderMantra(); renderTiles();
+  const p = PRACTICES[activePractice]; dress(); $('editCustom').hidden = !p.custom; audioReady = !p.custom;
+  configurePracticeMedia(); if (!p.custom) setRecording(); globalThis.loadVoice?.(); renderMantra(); renderTiles();
 }
 async function switchPractice(id) {
   if (!Object.hasOwn(PRACTICES, id)) return;
@@ -532,14 +537,14 @@ function validBackup(data) {
   if (data.practiceId !== undefined && !Object.hasOwn(PRACTICES, data.practiceId) && !data.customPractice) return false;
   for (const [k, ok] of [['datesFixed', v => typeof v === 'boolean'], ['cycleId', v => typeof v === 'string' && v.length <= 100], ['updatedAt', v => Number.isSafeInteger(v) && v >= 0], ['lastBackup', v => typeof v === 'string' && Number.isFinite(Date.parse(v))], ['config', validConfig], ['missedSeen', validISODate], ['backupLater', validISODate]]) if (data[k] !== undefined && !ok(data[k])) return false;
   const c = getPracticeConfig(data), keys = Object.keys(data).filter(k => /^d\d+$/.test(k));
-  if (!keys.length && !data.archives?.length && !data.customPractice) return false;
+  if (!keys.length && !data.archives?.length && !data.customPractice && !data.voice) return false;
   if (data.customPractice && data.media === undefined && !data.customPractice.en) return false;
   if (keys.some(k => +k.slice(1) < 1 || +k.slice(1) > c.days || !validDay(data[k], c.chants))) return false;
   return data.archives === undefined || (Array.isArray(data.archives) && data.archives.every(a => { if (!a || typeof a.endedAt !== 'string' || !a.days || (a.config !== undefined && !validConfig(a.config))) return false; const g = pastConfig(a); return Array.from({ length: g.days }, (_, i) => a.days['d' + (i + 1)]).every(x => validDay(x, g.chants)); }));
 }
 function downloadFile(name, content, type) { const url = URL.createObjectURL(new Blob([content], { type })), a = el('a', null, { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); }
 async function gather(everything, files = true) {
-  const ids = (everything ? Object.keys(PRACTICES) : [activePractice]).filter(id => { if (!files && PRACTICES[id].custom && !PRACTICES[id].en) return false; const s = id === activePractice ? state : readState(id); return hasDays(s) || s.archives?.length || PRACTICES[id].custom; });
+  const ids = (everything ? Object.keys(PRACTICES) : [activePractice]).filter(id => { if (!files && PRACTICES[id].custom && !PRACTICES[id].en) return false; const s = id === activePractice ? state : readState(id); return hasDays(s) || s.archives?.length || PRACTICES[id].custom || (files && voices.has(id)); });
   const practices = []; for (const id of ids) practices.push(await portablePracticeBackup(id === activePractice ? state : readState(id), id, files));
   return { ids, practices };
 }
@@ -569,7 +574,7 @@ async function bringIn(data) {
     await saveNote(); stopAudio();
     const before = list.map(x => { const k = practiceStorageKey(x.practiceId || 'ganapati'); return [k, localStorage.getItem(k)]; });
     for (const x of list) await restorePracticeBackup(x, how === 'join' && clash.includes(x));
-    if (data.preferences && typeof data.preferences === 'object') { for (const k of ['script', 'readingSize', 'chime', 'haptics', 'speed', 'gap', 'version']) if (preferences[k] === undefined && ['string', 'number', 'boolean'].includes(typeof data.preferences[k])) preferences[k] = data.preferences[k]; savePreferences(); usePreferences(); }
+    if (data.preferences && typeof data.preferences === 'object') { for (const k of ['script', 'readingSize', 'chime', 'haptics', 'speed', 'gap', 'version', 'countPlays']) if (preferences[k] === undefined && ['string', 'number', 'boolean'].includes(typeof data.preferences[k])) preferences[k] = data.preferences[k]; savePreferences(); usePreferences(); }
     document.querySelectorAll('dialog[open]').forEach(x => x.close()); refreshCustomRegistry(); saveFailed = false; noteFor = '';
     await switchPractice(list.some(x => (x.practiceId || 'ganapati') === activePractice) ? activePractice : list[0].practiceId || 'ganapati');
     const after = before.map(([k]) => localStorage.getItem(k));
@@ -622,7 +627,7 @@ async function openMove() {
   document.querySelectorAll('dialog[open]').forEach(x => x.close()); $('codeOut').value = ''; $('codeIn').value = ''; $('codeError').textContent = ''; $('moveNote').textContent = '';
   const { ids } = await gather(true, false), own = Object.values(PRACTICES).some(p => p.custom && !p.en); $('moveOut').hidden = !ids.length; $('moveNone').hidden = Boolean(ids.length); $('moveNone').textContent = own ? 'Your own mantra here is a picture or recording, which a code cannot hold. Use Save a copy of everything in Settings.' : 'There is nothing recorded in this browser yet.'; openDialog('moveDialog'); if (!ids.length) return;
   const code = await makeCode(); $('codeOut').value = code; const files = [];
-  for (const id of Object.keys(PRACTICES)) if (PRACTICES[id].custom && mediaEntries(await mediaStore(id).catch(() => null) || emptyMedia()).length) files.push(PRACTICES[id].name);
+  for (const id of Object.keys(PRACTICES)) if (voices.has(id) || (PRACTICES[id].custom && mediaEntries(await mediaStore(id).catch(() => null) || emptyMedia()).length)) files.push(PRACTICES[id].name);
   $('moveNote').textContent = files.length ? `The code leaves out pictures and recordings (${files.join(', ')}). Use the file for those.` : '';
 }
 async function copyCode() {
@@ -641,12 +646,13 @@ function openOver() {
   $('overErase').firstElementChild.textContent = `Erase ${PRACTICES[activePractice].name}`; $('overNew').hidden = !begun(); openDialog('overDialog');
 }
 async function eraseAll() {
-  const answer = await ask('Erase everything?', 'Every practice, count, note, earlier vow, mantra of your own and setting will be removed from this browser. This cannot be undone.', [['Save a copy first', 'copy', 'main'], ['Erase everything', true, 'danger'], ['Keep it', null]]);
+  const answer = await ask('Erase everything?', 'Every practice, count, note, earlier vow, recording, mantra of your own and setting will be removed from this browser. This cannot be undone.', [['Save a copy first', 'copy', 'main'], ['Erase everything', true, 'danger'], ['Keep it', null]]);
   if (answer === 'copy') return backup(true); if (!answer) return;
   stopAudio(); clearTimeout(noteTimer); noteTimer = null;
   try {
     await practiceLock(async () => {
       for (const id of Object.keys(PRACTICES)) if (PRACTICES[id].custom) await mediaStore(id, undefined, true);
+      for (const k of await voiceKeys()) await mediaStore(k, undefined, true);
       for (const box of [localStorage, sessionStorage]) for (const k of Object.keys(box)) if (/^(vratha_|ganapatiVratha)/.test(k) && k !== 'vratha_theme') box.removeItem(k);
     });
     practiceUpdates?.postMessage({ erased: true }); erased = true; location.replace(location.pathname);
@@ -705,7 +711,7 @@ const ACTS = {
   count: () => count(), undo: undoLast, theme: toggleTheme, chooser: openChooser, focus: () => setFocus(!inFocus), begin: () => openPlan('begin'), next: () => openPlan('next'), change: () => openPlan(begun() ? 'change' : 'begin'),
   today: () => changePlan(() => { const by = dayNumber(todayISO()) - dayNumber(day(1).date); for (let d = 1; d <= config.days; d++) if (day(d).date) day(d).date = addDays(day(d).date, by); }, 'Your vow begins today.'),
   temple: () => changeDay(todayIndex(), x => { x.temple = !x.temple; }, { message: 'Temple visit updated' }),
-  listen: () => audioRun ? stopAudio() : openDialog('listenDialog'), play: playAudio, read: () => { renderReader(); openDialog('readerDialog'); },
+  listen: () => audioRun ? stopAudio() : openDialog('listenDialog'), play: playAudio, 'listen-options': () => { $('alongDialog').close(); openDialog('listenDialog'); }, read: () => { renderReader(); openDialog('readerDialog'); },
   settings: () => { settingsText(); openDialog('settingsDialog'); }, help: () => openDialog('helpDialog'), close: b => b.closest('dialog').close(), fill: () => { $('dayChants').value = Math.max(+$('dayChants').value, config.chants); },
   card: shareCard, backup: () => backup(false), 'backup-all': () => backup(true), over: openOver, 'clear-today': clearToday, restart, 'erase-all': eraseAll, move: openMove, 'copy-code': copyCode, 'paste-code': pasteCode, 'set-today': () => openDay(todayIndex()), restore: () => $('importFile').click(), remind, reset,
   custom: () => { $('chooserDialog').close(); openCustomEditor(); }, 'edit-custom': () => { $('settingsDialog').close(); openCustomEditor(true); }, 'delete-custom': deleteCustomPractice,
@@ -726,17 +732,17 @@ const level = box => ['--rx', '--ry', '--rx-n', '--ry-n'].forEach(k => box.style
   const soon = run => { if (!due) due = requestAnimationFrame(() => { due = 0; run(); }); };
   stage.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !calm()) soon(() => lean(mala, e, 9)); });
   stage.addEventListener('pointerleave', () => { cancelAnimationFrame(due); due = 0; level(mala); });
-  mala.addEventListener('pointerdown', e => { if (!calm()) lean(mala, e, 12); });
+  mala.addEventListener('pointerdown', e => { if (!calm()) lean(mala, e, 9); });
   for (const t of ['pointerup', 'pointercancel']) mala.addEventListener(t, e => { if (e.pointerType !== 'mouse') level(mala); });
-  tiles.addEventListener('pointermove', e => { const b = e.target.closest('#tiles button'); if (b !== tile) { if (tile) level(tile); tile = b; } if (b && e.pointerType === 'mouse' && !calm()) soon(() => { if (tile === b) lean(b, e, 11); }); });
+  tiles.addEventListener('pointermove', e => { const b = e.target.closest('#tiles button'); if (b !== tile) { if (tile) level(tile); tile = b; } if (b && e.pointerType === 'mouse' && !calm()) soon(() => { if (tile === b) lean(b, e, 6); }); });
   tiles.addEventListener('pointerleave', () => { if (tile) level(tile); tile = null; });
 }
 
 // ── Staying in step ──
-const refresh = () => { if (sync()) { if (audioRun) stopAudio(); noteFor = noteTimer ? noteFor : ''; } render(); };
-if (practiceUpdates) practiceUpdates.onmessage = e => { if (e.data?.erased) { erased = true; location.reload(); } else if (e.data?.practiceId === activePractice) refresh(); else renderTiles(); };
+const refresh = () => { if (sync()) { if (audioRun?.counts) stopAudio(); noteFor = noteTimer ? noteFor : ''; } render(); };
+if (practiceUpdates) practiceUpdates.onmessage = e => { if (e.data?.erased) { erased = true; location.reload(); } else if (e.data?.voice) { if (e.data.voice === activePractice) { stopAudio(); loadVoice(); } } else if (e.data?.practiceId === activePractice) refresh(); else renderTiles(); };
 addEventListener('storage', e => { if (e.key === null || e.key === practiceStorageKey(activePractice)) refresh(); else if (Object.keys(PRACTICES).some(id => e.key === practiceStorageKey(id))) renderTiles(); });
-let shownDay = todayISO(); const newDay = () => { if (shownDay !== todayISO()) { shownDay = todayISO(); undos = []; if (audioRun) stopAudio(); saveNote().then(() => { noteFor = ''; render(); }); } };
+let shownDay = todayISO(); const newDay = () => { if (shownDay !== todayISO()) { shownDay = todayISO(); undos = []; if (audioRun?.counts) stopAudio(); saveNote().then(() => { noteFor = ''; render(); }); } };
 setInterval(newDay, 20000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNote(); else { newDay(); refresh(); if (inFocus || audioRun) keepAwake(); } });
 addEventListener('pagehide', saveNote);
@@ -755,7 +761,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=15' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=16' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {

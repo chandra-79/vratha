@@ -31,7 +31,7 @@
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/rozha-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=15">
+<link rel="stylesheet" href="app.css?v=16">
 <script>
 // The colours are set before the page is drawn. Dark, unless light was chosen here or on chandralanka.com.
 {let t;try{t=localStorage.getItem('vratha_theme')}catch(e){}t=t||(document.cookie.match(/(?:^|; )mode=(dark|light)/)||[])[1];if(t==='light')document.documentElement.dataset.theme='light';try{document.documentElement.dataset.helper=JSON.parse(localStorage.getItem('vratha_helper')).mode||'quiet'}catch(e){document.documentElement.dataset.helper='quiet'}}
@@ -62,6 +62,7 @@
       <div class="row" id="stageAsk"></div>
       <p class="mantra" id="mantra"></p>
       <p class="mantra-la" id="mantraRoman"></p>
+      <div class="row voice"><button data-tip="The words light up as the recording says them." type="button" data-act="along" id="along">Read along</button><button data-tip="Say it once. Then chant along with yourself, any day." type="button" data-act="voice" id="myVoice">Record my voice</button></div>
       <div class="row acts">
         <button data-tip="Takes back the last thing you recorded today. Handy for butterfingers." type="button" data-act="undo" id="undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -3)"/></svg>Undo</button>
         <button data-tip="Plays the mantra and counts each time it finishes." type="button" data-act="listen" id="listen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7Z"/></svg><span>Listen</span></button>
@@ -132,10 +133,22 @@
 <dialog id="listenDialog" aria-labelledby="listenTitle"><header><h2 id="listenTitle">Listen and chant</h2><button type="button" class="round" data-act="close" data-tip="Closes this and takes you back to the beads." aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
   <p id="listenHint"></p>
   <button data-tip="Counts one each time it finishes, and stops at your goal." type="button" class="wide main" data-act="play" id="play">Play</button>
-  <div class="pair"><label id="versionRow">Recording <select data-tip="Two recordings of the same prayers. Pick your favourite." id="audioVersion"><option value="1">First recording</option><option value="2">Second recording</option></select></label>
+  <div class="pair"><label id="versionRow">Recording <select data-tip="Whose voice you hear. Yours, once you have recorded it." id="audioVersion"></select></label>
   <label>Speed <select data-tip="Slower helps while you are still learning the words." id="audioSpeed"><option value="0.75">Slower</option><option value="1" selected>Normal</option><option value="1.25">Faster</option></select></label>
   <label>Pause between chants <select data-tip="Leaves time to say it yourself before the next one." id="audioGap"><option value="0">None</option><option value="2">2 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label></div>
-  <label class="tick"><input data-tip="Good for a single round before sleep." type="checkbox" id="stopAfter"> Stop after this one</label></dialog>
+  <label class="tick"><input data-tip="Turn this off to let it play quietly behind your day." type="checkbox" id="countPlays" checked> Count a chant each time it finishes</label>
+  <label class="tick"><input data-tip="Good for a single round before sleep." type="checkbox" id="stopAfter"> Stop after this one</label>
+  <div class="row"><button data-tip="The words light up as the recording says them." type="button" data-act="along">Read along</button><button data-tip="Say it once. Then chant along with yourself, any day." type="button" data-act="voice" id="recordOpen">Record my voice</button></div></dialog>
+
+<dialog id="recordDialog" aria-labelledby="recordTitle"><header><h2 id="recordTitle">My voice</h2><button type="button" class="round" data-act="close" data-tip="Closes this and takes you back to the beads." aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+  <p id="recordHint" role="status"></p><div id="recordLines" class="lines" tabindex="0" role="group" aria-label="The words to say"></div>
+  <p id="recTime" class="rectime" hidden></p><audio id="hear" controls preload="metadata" data-tip="Your recording. Only this browser has it." hidden></audio><p class="bad" id="voiceError" role="alert"></p>
+  <div class="row"><button type="button" class="main" data-act="rec-keep" id="recKeep" data-tip="Listen and Read along use it from now on." hidden>Keep this</button><button type="button" class="main" data-act="rec-stop" id="recStop" data-tip="Ends the recording so you can hear it." hidden>Finish</button><button type="button" data-act="rec-next" id="recNext" data-tip="Press it as you begin each new line." hidden>Next line</button><button type="button" data-act="rec-start" id="recStart" data-tip="Your browser asks for the microphone first.">Start recording</button><button type="button" data-act="rec-try" id="recTry" data-tip="The words light up as you hear yourself." hidden>Read along with it</button><button type="button" class="danger" data-act="rec-delete" id="recDelete" data-tip="Removes your voice for this practice. I ask first." hidden>Delete it</button></div>
+  <small>Your voice stays in this browser and is never sent to us. Save a copy of everything, in Settings, takes it to another phone.</small></dialog>
+
+<dialog id="alongDialog" class="reader" aria-labelledby="alongTitle"><header><h2 id="alongTitle"></h2><button type="button" class="round" data-act="close" data-tip="Closes this and takes you back to the beads." aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+  <div id="alongLines" class="lines big" tabindex="0" role="group" aria-label="The words, lit as they are said"></div><p id="alongNote"></p>
+  <div class="row bottom"><button type="button" class="main" data-act="play" id="alongPlay" data-tip="Say it together with the voice.">Play</button><button type="button" data-act="listen-options" data-tip="Whose voice, how fast, and whether it counts.">Voice and speed</button><span id="alongCount" role="status"></span></div></dialog>
 
 <dialog id="readerDialog" class="reader" aria-labelledby="readerTitle"><header><h2 id="readerTitle"></h2><button type="button" class="round" data-act="close" data-tip="Closes this and takes you back to the beads." aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
   <div class="pair" id="readerTools"><label>Script <select data-tip="Nine scripts. I remember the one you choose." id="script"></select></label><label>Text size <input data-tip="Slide right for larger letters. Your eyes will thank you." type="range" id="readingSize" min="16" max="36"></label></div>
@@ -182,13 +195,14 @@
 
 <dialog id="helpDialog" aria-labelledby="helpTitle"><header><h2 id="helpTitle">Help and privacy</h2><button type="button" class="round" data-act="close" data-tip="Closes this and takes you back to the beads." aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
   <h3>How it works</h3><p>Say the mantra once, tap the beads once. On a keyboard, press Space in full screen and Backspace to undo. When the day’s goal is reached you can stop, or keep counting; extra chants are added to your total. Change this vow, under your days, makes it longer or shorter, moves its first day or sets another goal. Start over clears today, begins again or erases.</p>
+  <h3>Your own voice</h3><p>Press <b>Record my voice</b> under the mantra and say it once. Listen can then repeat it, counting each time or simply playing in the background. Read along lights up the words as you hear them.</p>
   <h3>Another phone or browser</h3><p>Press <b>Move my data</b> at the bottom of the page. Copy the code in the old browser and paste it in the new one. If both have counts, Vratha asks whether to combine them.</p>
   <h3>If you used Vratha at an older address</h3><p>Each web address keeps its own progress, so counts from chandra-79.github.io or ziggleapp.com do not appear here by themselves. If you opened Vratha there before, your phone or computer may still have it:</p>
   <ol><li>Turn on airplane mode, or turn off Wi-Fi and mobile data.</li><li>Open the old Vratha from your home screen or bookmark. It should open without a connection.</li><li>In its settings, choose <b>Download selected practice</b>. Repeat for each practice you used.</li><li>Go back online, return here, open Settings and choose <b>Bring back a copy</b>.</li></ol>
   <p>Do not clear your browser’s data before you have done this.</p>
   <h3>Add it to your home screen</h3><p>On iPhone, open the Share menu in Safari and choose Add to Home Screen. On Android, open the Chrome menu and choose Install or Add to Home screen. The installed app may start with its own empty record; bring your progress in with a saved copy.</p>
   <h3>The squirrel</h3><p><span class="hn">Chiku</span> explains the buttons. Point at one, or press Ask at the bottom of the page and say what you want to do. First steps, in Settings, opens its introduction again. It keeps away while you count, and Settings can make it quiet or hide it. Its lines are written by hand and nothing you type to it leaves your browser.</p>
-  <h3>Privacy</h3><p>There is no account, no advertising and no visitor counting. Your counts, notes, pictures and recordings stay in this browser and are never sent to us. The site keeps one cookie, for dark or light colours, shared with chandralanka.com.</p>
+  <h3>Privacy</h3><p>There is no account, no advertising and no visitor counting. Your counts, notes, pictures and recordings, your own voice among them, stay in this browser and are never sent to us. The microphone is used only while you record. The site keeps one cookie, for dark or light colours, shared with chandralanka.com.</p>
   <h3>About the texts</h3><p>The Ganapati prayers follow the Telugu sheet this vratha began with, compared with published Sanskrit texts. Other scripts are converted letter by letter from the Sanskrit. The recordings for the other twelve mantras are computer voices meant as a pronunciation guide. Gita verses are in Annie Besant’s English of 1922.</p>
   <p>Made by Chandra Lanka. If you find a mistake in a mantra, please <a data-tip="Tell us which word is wrong. A prayer deserves that care." href="https://github.com/chandra-79/vratha/issues">report it</a>.</p></dialog>
 
@@ -224,11 +238,12 @@
 <aside id="ledge" class="corner" aria-label="Helper"><p id="chikuLine"></p><button type="button" id="chikuSeat" data-act="helper" data-tip="Yes? Ask me where anything is." aria-label="Ask Chiku"><span></span><i id="tipDot" hidden></i></button></aside>
 
 <noscript><p class="noscript">Vratha needs JavaScript to count and to remember your progress.</p></noscript>
-<script src="art.js?v=15"></script>
-<script src="practices.js?v=15"></script>
-<script src="mantras.js?v=15"></script>
-<script src="verses.js?v=15" defer></script>
-<script src="custom-practices.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="art.js?v=16"></script>
+<script src="practices.js?v=16"></script>
+<script src="mantras.js?v=16"></script>
+<script src="verses.js?v=16" defer></script>
+<script src="custom-practices.js?v=16"></script>
+<script src="app.js?v=16"></script>
+<script src="voice.js?v=16"></script>
 </body>
 </html>
