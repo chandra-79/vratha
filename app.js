@@ -497,7 +497,7 @@ function configurePractice() {
   const p = PRACTICES[activePractice]; dress(); $('editCustom').hidden = !p.custom; $('versionRow').hidden = !p.audio2;
   $('audioVersion').value = p.audio2 && preferences.version === '2' ? '2' : '1'; audioReady = !p.custom;
   $('listenHint').textContent = p.custom ? 'Your own recording. Each time it finishes, one chant is counted.' : p.audio2 ? 'Each time the recording finishes, one chant is counted. It stops at your goal.' : 'A computer voice, as a guide to pronunciation. Each time it finishes, one chant is counted.';
-  configurePracticeMedia(); if (!p.custom) setRecording(); renderMantra();
+  configurePracticeMedia(); if (!p.custom) setRecording(); renderMantra(); renderTiles();
 }
 async function switchPractice(id) {
   if (!Object.hasOwn(PRACTICES, id)) return;
@@ -507,14 +507,21 @@ async function switchPractice(id) {
   try { const u = new URL(location.href); if (id === 'ganapati' || PRACTICES[id].custom) u.searchParams.delete('practice'); else u.searchParams.set('practice', id); history.replaceState(null, '', u); } catch (_) {}
   announce(PRACTICES[id].name + ' chosen');
 }
+// One way of drawing a practice, for the list at the top and the tiles at the bottom.
+function practiceCard(id, cut, pick) {
+  const p = PRACTICES[id], st = id === activePractice ? state : readState(id), c = getPracticeConfig(st); let done = 0, any = false;
+  for (let d = 1; d <= c.days; d++) { if (dayIsComplete(st['d' + d], c)) done++; any ||= Boolean(st['d' + d]?.date); }
+  const b = el('button', null, { type: 'button', onclick: () => pick(id) }), disc = el('span', null, { className: 'disc' }), size = cut === 'small' ? {} : { width: 880, height: 880, loading: 'lazy' };
+  disc.append(el('img', null, { ...size, src: painting(id, cut), alt: '' })); b.append(disc, el('b', p.name), el('small', any ? `${done} of ${c.days} days` : 'Not begun'));
+  if (p.custom) mediaStore(id).then(m => { if (m?.cover) { const u = URL.createObjectURL(m.cover.blob); disc.replaceChildren(el('img', null, { src: u, alt: '', onload: () => URL.revokeObjectURL(u) })); } }).catch(() => {});
+  return b;
+}
 function openChooser() {
-  $('gallery').replaceChildren(...Object.entries(PRACTICES).map(([id, p]) => {
-    const st = id === activePractice ? state : readState(id), c = getPracticeConfig(st); let done = 0, any = false; for (let d = 1; d <= c.days; d++) { if (dayIsComplete(st['d' + d], c)) done++; any ||= Boolean(st['d' + d]?.date); }
-    const b = el('button', null, { type: 'button', onclick: async () => { $('chooserDialog').close(); await switchPractice(id); scrollTo(0, 0); } }), disc = el('span', null, { className: 'disc' });
-    disc.append(el('img', null, { src: painting(id, 'small'), alt: '' })); if (id === activePractice) b.setAttribute('aria-current', 'true'); b.append(disc, el('b', p.name), el('small', any ? `${done} of ${c.days} days` : 'Not begun'));
-    if (p.custom) mediaStore(id).then(m => { if (m?.cover) { const u = URL.createObjectURL(m.cover.blob); disc.replaceChildren(el('img', null, { src: u, alt: '', onload: () => URL.revokeObjectURL(u) })); } }).catch(() => {});
-    return b;
-  })); openDialog('chooserDialog');
+  $('gallery').replaceChildren(...Object.keys(PRACTICES).map(id => { const b = practiceCard(id, 'small', async id => { $('chooserDialog').close(); await switchPractice(id); scrollTo(0, 0); }); if (id === activePractice) b.setAttribute('aria-current', 'true'); return b; }));
+  openDialog('chooserDialog');
+}
+function renderTiles() {
+  $('tiles').replaceChildren(...Object.keys(PRACTICES).filter(id => id !== activePractice).map(id => practiceCard(id, 'round', async id => { await switchPractice(id); scrollTo(0, 0); $('mala').focus({ preventScroll: true }); })));
 }
 
 // ── Copies ──
@@ -707,10 +714,28 @@ const ACTS = {
 function act(name, from) { return ACTS[name]?.(from); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act, b); const d = e.target.closest('.day'); if (d && d.dataset.day) openDay(+d.dataset.day); });
 
+// ── Depth ── Things lean toward the pointer, and the beads toward a finger. Nothing moves for people who ask for less motion.
+function lean(box, e, most) {
+  const r = box.getBoundingClientRect(), x = Math.min(1, Math.max(-1, (e.clientX - r.left) / r.width * 2 - 1)), y = Math.min(1, Math.max(-1, (e.clientY - r.top) / r.height * 2 - 1)), s = box.style;
+  s.setProperty('--ry', (x * most).toFixed(1) + 'deg'); s.setProperty('--rx', (-y * most).toFixed(1) + 'deg'); s.setProperty('--ry-n', (x * most).toFixed(1)); s.setProperty('--rx-n', (-y * most).toFixed(1));
+  s.setProperty('--mx', ((x + 1) * 50).toFixed() + '%'); s.setProperty('--my', ((y + 1) * 50).toFixed() + '%');
+}
+const level = box => ['--rx', '--ry', '--rx-n', '--ry-n'].forEach(k => box.style.removeProperty(k));
+{
+  const mala = $('mala'), stage = $('stage'), tiles = $('tiles'); let tile = null, due = 0;
+  const soon = run => { if (!due) due = requestAnimationFrame(() => { due = 0; run(); }); };
+  stage.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !calm()) soon(() => lean(mala, e, 9)); });
+  stage.addEventListener('pointerleave', () => { cancelAnimationFrame(due); due = 0; level(mala); });
+  mala.addEventListener('pointerdown', e => { if (!calm()) lean(mala, e, 12); });
+  for (const t of ['pointerup', 'pointercancel']) mala.addEventListener(t, e => { if (e.pointerType !== 'mouse') level(mala); });
+  tiles.addEventListener('pointermove', e => { const b = e.target.closest('#tiles button'); if (b !== tile) { if (tile) level(tile); tile = b; } if (b && e.pointerType === 'mouse' && !calm()) soon(() => { if (tile === b) lean(b, e, 11); }); });
+  tiles.addEventListener('pointerleave', () => { if (tile) level(tile); tile = null; });
+}
+
 // ── Staying in step ──
 const refresh = () => { if (sync()) { if (audioRun) stopAudio(); noteFor = noteTimer ? noteFor : ''; } render(); };
-if (practiceUpdates) practiceUpdates.onmessage = e => { if (e.data?.erased) { erased = true; location.reload(); } else if (e.data?.practiceId === activePractice) refresh(); };
-addEventListener('storage', e => { if (e.key === null || e.key === practiceStorageKey(activePractice)) refresh(); });
+if (practiceUpdates) practiceUpdates.onmessage = e => { if (e.data?.erased) { erased = true; location.reload(); } else if (e.data?.practiceId === activePractice) refresh(); else renderTiles(); };
+addEventListener('storage', e => { if (e.key === null || e.key === practiceStorageKey(activePractice)) refresh(); else if (Object.keys(PRACTICES).some(id => e.key === practiceStorageKey(id))) renderTiles(); });
 let shownDay = todayISO(); const newDay = () => { if (shownDay !== todayISO()) { shownDay = todayISO(); undos = []; if (audioRun) stopAudio(); saveNote().then(() => { noteFor = ''; render(); }); } };
 setInterval(newDay, 20000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNote(); else { newDay(); refresh(); if (inFocus || audioRun) keepAwake(); } });
@@ -730,7 +755,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=14' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=15' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {

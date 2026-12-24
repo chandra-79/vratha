@@ -31,7 +31,7 @@
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/rozha-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=14">
+<link rel="stylesheet" href="app.css?v=15">
 <script>
 // The colours are set before the page is drawn. Dark, unless light was chosen here or on chandralanka.com.
 {let t;try{t=localStorage.getItem('vratha_theme')}catch(e){}t=t||(document.cookie.match(/(?:^|; )mode=(dark|light)/)||[])[1];if(t==='light')document.documentElement.dataset.theme='light';try{document.documentElement.dataset.helper=JSON.parse(localStorage.getItem('vratha_helper')).mode||'quiet'}catch(e){document.documentElement.dataset.helper='quiet'}}
@@ -96,6 +96,11 @@
     <dl data-tip="Your totals here include earlier vows of this practice." class="sums" id="sums"></dl>
     <div class="goalbar"><p><b id="vowPart"></b> <span id="vowLeft"></span></p><div><i id="vowFill"></i></div></div>
     <div class="week" id="week" role="img"></div>
+  </section>
+
+  <section class="block" aria-labelledby="tilesTitle">
+    <div class="head"><h2 id="tilesTitle">Other practices</h2><p>Each keeps its own count. This one waits for you.</p></div>
+    <div data-tip="Opens that practice. This one keeps its count." class="tiles" id="tiles"></div>
   </section>
 </div>
 </main>
@@ -219,11 +224,11 @@
 <aside id="ledge" class="corner" aria-label="Helper"><p id="chikuLine"></p><button type="button" id="chikuSeat" data-act="helper" data-tip="Yes? Ask me where anything is." aria-label="Ask Chiku"><span></span><i id="tipDot" hidden></i></button></aside>
 
 <noscript><p class="noscript">Vratha needs JavaScript to count and to remember your progress.</p></noscript>
-<script src="art.js?v=14"></script>
-<script src="practices.js?v=14"></script>
-<script src="mantras.js?v=14"></script>
-<script src="verses.js?v=14" defer></script>
-<script src="custom-practices.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="art.js?v=15"></script>
+<script src="practices.js?v=15"></script>
+<script src="mantras.js?v=15"></script>
+<script src="verses.js?v=15" defer></script>
+<script src="custom-practices.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

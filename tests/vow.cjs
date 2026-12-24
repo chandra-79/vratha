@@ -16,6 +16,15 @@ const G = 'ganapatiVratha_v2', R = 'vratha_practice_rama_v1';
   ok('no 108 anywhere on the page', !/108/.test(await p.evaluate(() => document.querySelector('main').innerText)));
   await p.click('#chooserButton'); ok('the list agrees', /0 of 4 days/.test(await txt(p, '#gallery [aria-current]'))); await p.keyboard.press('Escape'); await p.reload(); ok('still 4 after reload', (await txt(p, '#when')).startsWith('Day 1 of 4,'));
 
+  // Every other practice, as tiles below the totals
+  const names = p => p.$$eval('#tiles b', x => x.map(y => y.textContent)); ok('all the others are tiles', (await names(p)).length === 12 && !(await names(p)).includes('Rama') && await p.evaluate(() => !!(document.querySelector('#progressTitle').compareDocumentPosition(document.querySelector('#tiles')) & 4)), await names(p));
+  await p.click('#tiles button:has-text("Shiva")'); await wait(p); ok('a tile opens its practice at the top', await txt(p, '#practiceName') === 'Shiva' && await p.evaluate(() => scrollY) === 0 && !(await names(p)).includes('Shiva') && /0 of 4 days/.test(await txt(p, '#tiles button:has-text("Rama") small')));
+  await p.evaluate(() => scrollTo(0, 1e6)); await p.waitForTimeout(500); ok('every tile has its painting', await p.evaluate(async () => { for (const i of document.querySelectorAll('#tiles img')) { i.loading = 'eager'; await i.decode(); if (!i.naturalWidth) return false; } return true; }));
+
+  // Depth follows the pointer, and stays flat for people who ask for less motion
+  const leaning = async p => { await p.evaluate(() => scrollTo(0, 0)); const m = await p.locator('#mala').boundingBox(); await p.mouse.move(m.x + 5, m.y + m.height / 2); await p.mouse.move(m.x + m.width * .9, m.y + m.height / 2, { steps: 4 }); await p.waitForTimeout(200); return p.evaluate(() => document.querySelector('#mala').style.getPropertyValue('--ry')); };
+  ok('the beads lean toward the pointer', /^[5-9]/.test(await leaning(p))); await p.emulateMedia({ reducedMotion: 'reduce' }); await p.reload(); ok('but not with less motion', await leaning(p) === ''); await p.emulateMedia({ reducedMotion: null });
+
   // Shorter, with days already recorded past the new end
   p = await open({ [G]: vow(-6, 6, 21, 108) }); await change(p, { Days: 4 }); ok('asks instead of refusing', /Make it 4 days/.test(await txt(p, '#askTitle')));
   await p.click('#askRow button:nth-child(3)'); await wait(p); ok('leave it changes nothing', (await st(p)).config.days === 108); await p.click('#planSubmit'); await p.click('#askRow button:nth-child(2)'); await wait(p);

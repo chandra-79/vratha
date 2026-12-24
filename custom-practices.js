@@ -213,4 +213,5 @@ window.addEventListener('storage',async event=>{
   refreshCustomRegistry();
   if(!PRACTICES[activePractice])await switchPractice('ganapati');
   else if(previous!==PRACTICES[activePractice]?.revision) {stopAudio();configurePractice();render();}
+  else renderTiles();
 });

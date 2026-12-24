@@ -150,3 +150,39 @@ body:has(.corner.talk:not(.away)) .toast{bottom:calc(110px + env(safe-area-inset
 @media(max-width:760px){.toast{left:10px;transform:none;max-width:calc(100vw - 104px)}}
 .foot .keep{flex-basis:100%;border-top:1px solid var(--line);padding-top:10px;font-size:15px;color:var(--soft)} .foot .keep a{color:var(--soft)}
 #askHelper{gap:.3em}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px} .tiles button{padding:0 0 12px;border-radius:16px;overflow:hidden;display:grid;align-content:start;text-align:left;background:var(--card)} .tiles .disc{aspect-ratio:1;overflow:hidden;margin-bottom:8px} .tiles .disc img{border-radius:0;transition:transform .3s} .tiles button:hover img{transform:scale(1.04)} .tiles b,.tiles small{padding:0 14px}
+@media(min-width:760px){.tiles{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}}
+@media(prefers-reduced-motion:reduce){.tiles .disc img{transition:none}}
+
+/* Depth. One light, from above and a little to the left. --rx and --ry follow the pointer (app.js, Depth). */
+:root{--lift:0 1px 0 rgb(255 255 255/.75) inset,0 2px 0 var(--line),0 5px 12px rgb(80 45 15/.14);--raise:0 1px 0 rgb(255 255 255/.8) inset,0 3px 0 var(--line),0 14px 30px rgb(80 45 15/.18)}
+[data-theme=dark]{--lift:0 1px 0 rgb(255 240 215/.12) inset,0 2px 0 #0a0604,0 6px 14px rgb(0 0 0/.42);--raise:0 1px 0 rgb(255 240 215/.13) inset,0 3px 0 #0a0604,0 18px 36px rgb(0 0 0/.5)}
+button:where(:not(.mala,.day,.sample,#chikuSeat,.toast button,.foot button,.gallery button)){box-shadow:var(--lift);transition:transform .12s,box-shadow .12s,border-color .12s}
+button:where(:not(.mala,.day,.sample,#chikuSeat,.toast button,.foot button,.gallery button,.tiles button,:disabled)):active{transform:translateY(2px);box-shadow:0 1px 3px rgb(0 0 0/.35) inset}
+.stage button:not(.mala,:active){box-shadow:0 1px 0 rgb(255 240 215/.2) inset,0 3px 0 rgb(8 3 1/.55),0 8px 18px rgb(0 0 0/.32)}
+.notice{box-shadow:var(--raise)} .temple{box-shadow:var(--raise)!important}
+input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea{box-shadow:0 2px 5px rgb(0 0 0/.16) inset}
+.goalbar>div{box-shadow:0 2px 4px rgb(0 0 0/.35) inset} .goalbar i{box-shadow:0 2px 0 rgb(255 255 255/.4) inset,0 -3px 4px rgb(80 30 0/.35) inset}
+.week i{box-shadow:7px 0 8px -5px rgb(255 255 255/.3) inset,-9px 0 12px -5px rgb(0 0 0/.42) inset,0 6px 10px rgb(0 0 0/.2)}
+.day{box-shadow:0 3px 6px rgb(0 0 0/.26)} .day::before{box-shadow:0 2px 2px rgb(255 255 255/.16) inset,0 -4px 7px rgb(0 0 0/.18) inset}
+
+.mala{perspective:900px}
+#malaArt{transform-style:preserve-3d;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .28s ease-out}
+#malaArt::before{content:'';position:absolute;inset:9%;border-radius:50%;background:rgb(0 0 0/.5);filter:blur(26px);transform:translate3d(0,22px,-46px)}
+#malaArt>svg{transform:translateZ(34px);filter:drop-shadow(0 5px 4px rgb(0 0 0/.5))}
+#malaArt .face{transform:translateZ(10px);box-shadow:0 0 0 3px color-mix(in srgb,var(--light) 82%,#fff),0 0 0 9px color-mix(in srgb,var(--light) 48%,#3a1604),0 0 0 10px rgb(0 0 0/.4),0 22px 44px rgb(0 0 0/.55)}
+#malaArt .face::after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse 62% 34% at calc(40% + var(--ry-n,0)*2%) 9%,rgb(255 255 255/.3),transparent 72%);box-shadow:0 9px 16px rgb(255 245 220/.2) inset,0 -14px 26px rgb(0 0 0/.38) inset}
+.mala:active #malaArt .face{transform:translateZ(-14px) scale(.98)}
+
+@property --rise{syntax:'<number>';inherits:false;initial-value:0}
+.tiles button{position:relative;box-shadow:var(--raise)!important;transform-style:preserve-3d;transform:perspective(1000px) translateY(calc(var(--rise)*34px)) rotateX(calc(var(--rx,0deg) + var(--rise)*30deg)) rotateY(var(--ry,0deg)) translateZ(calc(var(--up,0px) - var(--rise)*70px));transition:transform .22s ease-out!important}
+.tiles button::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:radial-gradient(circle at var(--mx,50%) var(--my,30%),rgb(255 246 220/.3),transparent 58%);transition:opacity .2s}
+.tiles button:is(:hover,:focus-visible){--up:26px;z-index:1} .tiles button:hover::after{opacity:1} .tiles button:active{--up:6px}
+.tiles button:hover img{transform:scale(1.07) translate(calc(var(--ry-n,0)*-.5%),calc(var(--rx-n,0)*.5%))}
+@supports(animation-timeline:view()){.tiles button{animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 85%}}
+@keyframes rise{from{--rise:1}to{--rise:0}}
+
+dialog{border-top:1px solid rgb(255 255 255/.16)} /* never a transform here: the helper sits inside open windows and would jump */
+#blessArt,#finishArt{box-shadow:0 0 0 4px #f0b458,0 0 0 9px #8a4a10,0 18px 34px rgb(0 0 0/.45)}
+.gallery .disc{box-shadow:0 8px 16px rgb(0 0 0/.34)} .gallery button:hover .disc{transform:translateY(-6px) scale(1.04)}
+@media(prefers-reduced-motion:reduce){.tiles button,.tiles button:hover{--up:0px}.tiles button:hover img{transform:none}}
