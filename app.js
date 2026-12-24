@@ -9,7 +9,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const tell = (what, x) => globalThis.Chiku?.hear(what, x); // the helper, once it has loaded
 
-let state = {}, config = NEW_CONFIG, lastRaw, undoEntry = null, saveFailed = false;
+let state = {}, config = NEW_CONFIG, lastRaw, undos = [], saveFailed = false;
 let preferences = {};
 try { preferences = JSON.parse(localStorage.getItem('vratha_preferences')) || {}; } catch (_) {}
 const savePreferences = () => { try { localStorage.setItem('vratha_preferences', JSON.stringify(preferences)); } catch (_) {} };
@@ -30,6 +30,7 @@ function readState(id = activePractice) {
   return {};
 }
 function saveState() {
+  if (erased) return;
   state.practiceId = activePractice; state.updatedAt = Date.now();
   try { const raw = JSON.stringify(state); localStorage.setItem(practiceStorageKey(activePractice), raw); lastRaw = raw; saveFailed = false; }
   catch (_) { saveFailed = true; }
@@ -82,7 +83,7 @@ async function changeDay(d, mutate, { message = 'Saved', undo = true, celebrate 
     mutate(day(d));
     const after = JSON.stringify(day(d));
     if (before === after) return false;
-    if (undo) undoEntry = { d, before, after, cycle, id };
+    if (undo) { undos.push({ d, before, after, cycle, id }); if (undos.length > 40) undos.shift(); }
     saveState(); render(); announce(message);
     if (!was && complete(d)) tell('complete');
     if (celebrate && !was && complete(d)) { let all = true; for (let i = 1; i <= config.days; i++) if (!complete(i)) { all = false; break; } if (all) finish(); else bless(d); }
@@ -91,10 +92,10 @@ async function changeDay(d, mutate, { message = 'Saved', undo = true, celebrate 
 }
 async function undoLast() {
   await practiceLock(() => {
-    sync(); const u = undoEntry; undoEntry = null;
+    sync(); const u = undos.pop();
     if (u && u.id === activePractice && u.cycle === state.cycleId && JSON.stringify(day(u.d)) === u.after) {
       stopAudio(); state['d' + u.d] = JSON.parse(u.before); saveState(); announce('Undone. ' + dayTotal(day(u.d)) + ' chants.');
-    } else if (u) toast('That day changed elsewhere. Tap the day below to correct it.');
+    } else if (u) { undos = []; toast('That day changed elsewhere. Tap the day below to correct it.'); }
     render();
   });
 }
@@ -104,22 +105,23 @@ async function changePlan(action, message) {
   await practiceLock(() => {
     if (id !== activePractice) return; sync(); stopAudio(); before = JSON.stringify(state);
     if (action() === false) return;
-    config = getPracticeConfig(state); undoEntry = null; ok = true; saveState();
+    config = getPracticeConfig(state); undos = []; ok = true; saveState();
   });
   if (!ok) return false;
   const after = lastRaw; render();
   if (message) toast(message, 9000, ['Undo', () => practiceLock(() => {
     if (id !== activePractice) return; sync();
     if (lastRaw !== after) { toast('Something was recorded since, so this was left as it is.'); return; }
-    state = JSON.parse(before); config = getPracticeConfig(state); saveState(); render(); toast('Put back as it was.');
+    state = JSON.parse(before); config = getPracticeConfig(state); noteFor = ''; saveState(); render(); if ($('settingsDialog').open) settingsText(); toast('Put back as it was.');
   })]);
   return true;
 }
 
 // ── Counting ──
 let starting = null;
+const sayBegun = () => toast(`Begun: ${many(config.chants, 'chant')} a day for ${many(config.days, 'day')}.`, 9000, ['Change', () => act('change')]);
 async function count(fromAudio) {
-  if (!begun()) { starting ??= changePlan(() => { if (begun()) return false; layOut(todayISO()); }).finally(() => { starting = null; }); await starting; }
+  if (!begun()) { starting ??= changePlan(() => { if (begun()) return false; layOut(todayISO()); }).then(ok => { if (ok) sayBegun(); }).finally(() => { starting = null; }); await starting; }
   const d = todayIndex(); if (!d) { render(); return false; }
   const ok = await changeDay(d, x => { if (x.date === todayISO()) setDayTotal(x, dayTotal(x) + 1, config.chants); }, { message: '' });
   if (!ok) return false;
@@ -175,10 +177,10 @@ function render() {
   setText('hint', !started ? 'Say the mantra once, then tap the beads. Your first tap begins today.' : !d ? '' : waiting ? 'All said. Record your temple visit to complete the day.' : n >= config.chants ? 'Today is complete. You can keep going if you wish.' : config.chants > MALA ? `Mala ${Math.floor(n / MALA) + 1} of ${rounds}, bead ${n % MALA} of ${MALA}` : n ? '' : 'Say it once, tap once.');
   $('mala').disabled = started && !d;
   $('mala').setAttribute('aria-label', p.name + ' beads. Count one chant');
-  $('undo').disabled = !undoEntry;
+  $('undo').disabled = !undos.length;
   const ask = $('stageAsk'); ask.replaceChildren();
   const button = (text, act, main, tip) => { const b = el('button', text, { type: 'button', className: main ? 'main' : '' }); b.dataset.act = act; b.dataset.tip = tip; ask.append(b); };
-  if (!started) { { button('Choose a vow', 'begin', false, 'Ready-made lengths, or your own. Tapping the beads also works.'); if (globalThis.Chiku?.invited()) button('First steps', 'intro', false, 'Four short steps. You can leave at any of them.'); } }
+  if (!started) { { button('Choose a vow', 'begin', false, 'Ready-made lengths, or your own. Tapping the beads also works.'); button('Bring my progress here', 'move', false, 'From another phone or browser, by file or by code.'); if (globalThis.Chiku?.invited()) button('First steps', 'intro', false, 'Four short steps. You can leave at any of them.'); } }
   else if (waiting) { button('Record temple visit', 'temple', true, 'The last thing today needs.'); }
   else if (!d && first > todayISO()) { button('Begin today instead', 'today', true, 'Moves every day of the vow so today is the first.'); }
   else if (!d) { button('Begin another vow', 'next', true, 'Keeps the finished vow and starts at day one.'); }
@@ -218,13 +220,12 @@ function tallies() {
   return { total, streak, best, done: now.filter(x => dayIsComplete(x, config)).length, temples: now.filter(x => x.temple).length, cycle: now.reduce((s, x) => s + dayTotal(x), 0) };
 }
 function sums(box, rows) { box.replaceChildren(...rows.map(([label, value]) => { const g = el('div'); g.append(el('dt', label), el('dd', value.toLocaleString())); return g; })); }
-const STONES = [[108, '108'], [1008, '1,008'], [10008, '10,008'], [100000, 'one lakh'], [1000000, 'ten lakh'], [10000000, 'one crore']];
 function renderProgress() {
   const t = tallies();
-  sums($('sums'), [['Chants in all', t.total], ['Days in a row', t.streak], ['Longest run', t.best], ['Malas of 108', Math.floor(t.total / MALA)]]);
-  const next = STONES.find(([n]) => t.total < n);
-  setText('nextStone', next ? `On the way to ${next[1]}:` : 'One crore reached.'); setText('nextStoneLeft', next ? `${(next[0] - t.total).toLocaleString()} to go` : '');
-  $('stoneFill').style.width = next ? t.total / next[0] * 100 + '%' : '100%';
+  sums($('sums'), [['Chants in all', t.total], ['Days in a row', t.streak], ['Longest run', t.best], ['Full malas', Math.floor(t.total / MALA)]]);
+  const whole = config.chants * config.days, part = Math.min(whole, t.cycle);
+  setText('vowPart', `This vow: ${t.cycle.toLocaleString()} of ${many(whole, 'chant')}`); setText('vowLeft', part < whole ? `${(whole - part).toLocaleString()} to go` : 'All said');
+  $('vowFill').style.width = part / whole * 100 + '%';
   const base = dayNumber(todayISO()), said = []; const by = {}; for (let d = 1; d <= config.days; d++) if (day(d)?.date) by[day(d).date] = dayTotal(day(d));
   $('week').replaceChildren(...Array.from({ length: 7 }, (_, i) => { const iso = dayISO(base - 6 + i), n = by[iso] || 0, g = el('span'), bar = el('i'), name = new Date(iso + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' }); bar.style.setProperty('--h', Math.min(100, n / config.chants * 100) + '%'); g.append(el('b', n), bar, name); said.push(`${name} ${n}`); return g; }));
   $('week').setAttribute('aria-label', 'Chants in the last seven days: ' + said.join(', '));
@@ -299,17 +300,23 @@ let planMode = 'begin';
 function openPlan(mode) {
   document.querySelectorAll('dialog[open]').forEach(x => x.close());
   planMode = mode; const change = mode === 'change', p = PRACTICES[activePractice];
-  $('planTitle').textContent = change ? 'Change the goal' : mode === 'next' ? 'Begin another vow' : 'Begin a vow';
-  $('planIntro').textContent = change ? `${p.name}. Everything you have recorded is kept.` : mode === 'next' ? `${p.name}. The present one is kept under Earlier vows in Settings.` : `${p.name}. Choose one, or set your own.`;
-  $('planSubmit').textContent = change ? 'Save' : 'Begin'; $('planStartRow').hidden = change; document.querySelector('.vows').hidden = change;
-  $('planChants').value = config.chants; $('planDays').value = config.days; $('planTemple').checked = config.templeRequired; $('planStart').value = todayISO(); $('planError').textContent = '';
+  $('planTitle').textContent = change ? 'Change this vow' : mode === 'next' ? 'Begin another vow' : 'Begin a vow';
+  $('planIntro').textContent = change ? `${p.name}. Everything you have recorded is kept.` : mode === 'next' ? `${p.name}. The present one moves to Earlier vows in Settings.` : `${p.name}. Choose one, or set your own.`;
+  $('planSubmit').textContent = change ? 'Save' : 'Begin'; 
+  $('planChants').value = config.chants; $('planDays').value = config.days; $('planTemple').checked = config.templeRequired; $('planStart').value = change ? day(1).date : todayISO(); $('planError').textContent = '';
   const list = activePractice === 'subrahmanya' ? [[6, 108, 'Skanda Shashti', 'six days'], ...VOWS] : activePractice === 'ganga' ? [[48, 1, 'Before each bath', '48 days'], ...VOWS] : VOWS;
   $('vows').replaceChildren(...list.map(([days, chants, name, sub]) => { const b = el('button', name, { type: 'button', onclick: () => { $('planDays').value = days; $('planChants').value = chants; planSum(); } }); b.dataset.plan = days + 'x' + chants; b.append(el('small', `${sub ? sub + ', ' : ''}${chants} a day`)); return b; }));
   planSum(); openDialog('planDialog');
 }
+const planLimit = (c, n) => !Number.isInteger(n) || n < 1 || n > 365 ? 'Choose 1 to 365 days.' : !Number.isInteger(c) || c < 1 || c > 10008 ? 'Choose 1 to 10,008 chants a day.' : `That is more than one vow can hold. With ${c.toLocaleString()} a day, choose up to ${Math.floor(MOST / c)} days.`;
+// Days that were moved keep their own dates, so the end is read from them where they exist.
+function planEnd(start, n) {
+  if (planMode !== 'change') return addDays(start, n - 1);
+  const by = dayNumber(start) - dayNumber(day(1).date), last = Math.min(n, config.days); return addDays(day(last).date, by + n - last);
+}
 function planSum() {
   const c = +$('planChants').value, n = +$('planDays').value, s = $('planStart').value, ok = validConfig({ chants: c, days: n, templeRequired: true });
-  $('planSum').textContent = ok ? `${(c * n).toLocaleString()} chants in ${many(n, 'day')}${planMode !== 'change' && validISODate(s) ? `, ending ${fmtDate(addDays(s, n - 1), true)}` : ''}.` : 'Choose 1 to 1,008 chants and 1 to 365 days.';
+  $('planSum').textContent = ok ? `${(c * n).toLocaleString()} chants in ${many(n, 'day')}${validISODate(s) ? `, ending ${fmtDate(planEnd(s, n), true)}` : ''}.` : planLimit(c, n);
   document.querySelectorAll('#vows button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.plan === n + 'x' + c)));
 }
 $('planForm').addEventListener('input', planSum);
@@ -317,22 +324,42 @@ $('planForm').addEventListener('submit', async e => {
   e.preventDefault();
   const next = { chants: +$('planChants').value, days: +$('planDays').value, templeRequired: $('planTemple').checked }, start = $('planStart').value;
   const fail = text => { $('planError').textContent = text; return false; };
-  if (!validConfig(next)) return fail('Choose 1 to 1,008 chants and 1 to 365 days.');
-  if (planMode !== 'change' && !validISODate(start)) return fail('Choose the first day.');
+  if (!validConfig(next)) return fail(planLimit(next.chants, next.days));
+  if (!validISODate(start)) return fail('Choose the first day.');
+  if (planMode === 'change') return reshape(next, start, fail);
   const ok = await changePlan(() => {
-    if (planMode === 'change') {
-      for (let d = next.days + 1; d <= config.days; d++) if (dayRecorded(day(d))) return fail(`Day ${d} already has something recorded. Keep at least ${d} days, or begin a new vow.`);
-      for (let d = next.days + 1; d <= config.days; d++) delete state['d' + d];
-      for (let d = 1; d <= next.days; d++) { const x = day(d); if (x) setDayTotal(x, dayTotal(x), next.chants); else state['d' + d] = { marks: NO_MARKS(next.chants), temple: false, date: day(d - 1)?.date ? addDays(day(d - 1).date, 1) : '' }; }
-      state.config = next;
-    } else {
-      if (planMode === 'next') archive();
-      state.config = config = next; for (let d = 1; d <= 365; d++) { if (d > next.days && !dayRecorded(day(d))) delete state['d' + d]; else if (day(d)) setDayTotal(day(d), dayTotal(day(d)), next.chants); }
-      layOut(start);
-    }
-  }, planMode === 'change' ? 'Goal changed.' : start > todayISO() ? `Your vow begins on ${fmtDate(start)}.` : 'Your vow has begun.');
-  if (ok) { $('planDialog').close(); scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); }
+    if (planMode === 'next') archive(); else if (begun()) return fail('This vow was begun in another tab. Close this and look again.');
+    for (let d = 1; d <= 365; d++) { if (d > next.days) delete state['d' + d]; else if (day(d)) setDayTotal(day(d), dayTotal(day(d)), next.chants); }
+    config = next; layOut(start);
+  }, start > todayISO() ? `Your vow begins on ${fmtDate(start)}.` : 'Your vow has begun.');
+  if (ok) planDone();
 });
+function planDone() { $('planDialog').close(); scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); }
+// A vow already under way can become shorter or longer, move its first day or change its goal. Nothing said is lost.
+async function reshape(next, start, fail) {
+  const by = dayNumber(start) - dayNumber(day(1).date), beyond = [];
+  for (let d = 1; d <= config.days; d++) if (dayRecorded(day(d))) {
+    if (addDays(day(d).date, by) > todayISO()) return fail(`Day ${d} already has something recorded and would fall after today. Choose an earlier first day.`);
+    if (d > next.days) beyond.push(d);
+  }
+  if (beyond.length) {
+    const how = await ask(`Make it ${many(next.days, 'day')}?`, `You have already recorded ${beyond.length === 1 ? `day ${beyond[0]}` : `${beyond.length} days after day ${next.days}`}. Nothing you said is lost, whichever you choose.`, [[`Start ${many(next.days, 'new day')} today`, 'new', 'main'], [`Shorten this vow to ${many(next.days, 'day')}`, 'cut'], ['Leave it as it is', null]]);
+    if (!how) return;
+    if (how === 'new') { if (await changePlan(() => { archive(); config = next; layOut(todayISO()); }, 'A new vow begins today. The one before is under Earlier vows.')) planDone(); return; }
+  }
+  const ok = await changePlan(() => {
+    const over = []; for (let d = next.days + 1; d <= config.days; d++) { if (dayRecorded(day(d))) over.push(day(d)); }
+    if (over.length) { const from = beyond[0], days = {}; let n = 0; for (let d = from; d <= config.days; d++) { if (d > beyond.at(-1)) break; days['d' + ++n] = structuredClone(day(d)); } state.archives = [...(state.archives || []), { id: String(Date.now()), endedAt: new Date().toISOString(), config: { ...config, days: n }, days }]; }
+    for (let d = next.days + 1; d <= config.days; d++) delete state['d' + d];
+    for (let d = 1; d <= next.days; d++) {
+      const x = day(d); if (!x) { state['d' + d] = { marks: NO_MARKS(next.chants), temple: false, date: addDays(day(d - 1).date, 1) }; continue; }
+      const kept = dayIsComplete(x, config) && x.date < todayISO(); setDayTotal(x, dayTotal(x), next.chants); if (kept && !dayIsComplete(x, next)) x.done = true;
+      if (x.date) x.date = addDays(x.date, by);
+    }
+    state.config = next;
+  }, 'Your vow has been changed.');
+  if (ok) planDone();
+}
 function archive() {
   let any = false; const days = {};
   for (let d = 1; d <= config.days; d++) { days['d' + d] = structuredClone(day(d) ?? { marks: NO_MARKS(config.chants), temple: false, date: '' }); any ||= dayRecorded(day(d)); }
@@ -405,7 +432,7 @@ function renderAudio() {
 function stopAudio() { audioRun = null; clearTimeout(gapTimer); player.pause(); renderAudio(); if (!inFocus) { wakeLock?.release().catch(() => {}); wakeLock = null; } }
 async function playAudio() {
   if (audioRun) return stopAudio();
-  if (!begun()) { await changePlan(() => { layOut(todayISO()); }); }
+  if (!begun() && await changePlan(() => { layOut(todayISO()); })) sayBegun();
   if (!todayIndex()) { toast('There is no day of your vow today.'); return; }
   if (!player.getAttribute('src')) setRecording();
   const run = audioRun = { id: activePractice, date: todayISO(), cycle: state.cycleId }; channel?.postMessage('playing'); renderAudio(); keepAwake();
@@ -449,7 +476,7 @@ function renderReader() {
   if (p.source) { const s = el('small', 'Text compared with '), link = (h, t) => el('a', t, { href: h, target: '_blank', rel: 'noopener' }); s.append(link(p.source, new URL(p.source).hostname.replace('www.', ''))); if (p.source2) s.append(' and ', link(p.source2, 'its page for the second prayer')); p.more?.forEach(([h, t], i) => s.append(i === p.more.length - 1 ? ' and ' : ', ', link(h, t))); s.append('.'); s.dataset.tip = 'The page this text was compared with.'; box.append(s); }
   renderReaderAttachments();
 }
-function setReading(size) { size = Math.min(36, Math.max(16, Number(size) || 22)); preferences.readingSize = size; document.documentElement.style.setProperty('--read', size + 'px'); $('readingSize').value = size; savePreferences(); }
+function setReading(size, keep = true) { size = Math.min(36, Math.max(16, Number(size) || 22)); if (keep) preferences.readingSize = size; document.documentElement.style.setProperty('--read', size + 'px'); $('readingSize').value = size; if (keep) savePreferences(); }
 $('script').append(...SCRIPTS.map(([k, name]) => new Option(name, k)));
 $('script').addEventListener('change', e => { preferences.script = e.target.value; savePreferences(); renderReader(); renderMantra(); });
 $('readingSize').addEventListener('input', e => setReading(e.target.value));
@@ -475,7 +502,7 @@ function configurePractice() {
 async function switchPractice(id) {
   if (!Object.hasOwn(PRACTICES, id)) return;
   await saveNote(); stopAudio();
-  await practiceLock(() => { activePractice = id; try { sessionStorage.setItem('vratha_active_practice', id); localStorage.setItem('vratha_last_practice', id); } catch (_) {} undoEntry = null; noteFor = ''; saveFailed = false; load(); });
+  await practiceLock(() => { activePractice = id; try { sessionStorage.setItem('vratha_active_practice', id); localStorage.setItem('vratha_last_practice', id); } catch (_) {} undos = []; noteFor = ''; saveFailed = false; load(); });
   configurePractice(); render();
   try { const u = new URL(location.href); if (id === 'ganapati' || PRACTICES[id].custom) u.searchParams.delete('practice'); else u.searchParams.set('practice', id); history.replaceState(null, '', u); } catch (_) {}
   announce(PRACTICES[id].name + ' chosen');
@@ -499,39 +526,137 @@ function validBackup(data) {
   for (const [k, ok] of [['datesFixed', v => typeof v === 'boolean'], ['cycleId', v => typeof v === 'string' && v.length <= 100], ['updatedAt', v => Number.isSafeInteger(v) && v >= 0], ['lastBackup', v => typeof v === 'string' && Number.isFinite(Date.parse(v))], ['config', validConfig], ['missedSeen', validISODate], ['backupLater', validISODate]]) if (data[k] !== undefined && !ok(data[k])) return false;
   const c = getPracticeConfig(data), keys = Object.keys(data).filter(k => /^d\d+$/.test(k));
   if (!keys.length && !data.archives?.length && !data.customPractice) return false;
+  if (data.customPractice && data.media === undefined && !data.customPractice.en) return false;
   if (keys.some(k => +k.slice(1) < 1 || +k.slice(1) > c.days || !validDay(data[k], c.chants))) return false;
   return data.archives === undefined || (Array.isArray(data.archives) && data.archives.every(a => { if (!a || typeof a.endedAt !== 'string' || !a.days || (a.config !== undefined && !validConfig(a.config))) return false; const g = pastConfig(a); return Array.from({ length: g.days }, (_, i) => a.days['d' + (i + 1)]).every(x => validDay(x, g.chants)); }));
 }
 function downloadFile(name, content, type) { const url = URL.createObjectURL(new Blob([content], { type })), a = el('a', null, { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); }
+async function gather(everything, files = true) {
+  const ids = (everything ? Object.keys(PRACTICES) : [activePractice]).filter(id => { if (!files && PRACTICES[id].custom && !PRACTICES[id].en) return false; const s = id === activePractice ? state : readState(id); return hasDays(s) || s.archives?.length || PRACTICES[id].custom; });
+  const practices = []; for (const id of ids) practices.push(await portablePracticeBackup(id === activePractice ? state : readState(id), id, files));
+  return { ids, practices };
+}
 async function backup(everything) {
-  await saveNote(); const ids = everything ? Object.keys(PRACTICES).filter(id => { const s = id === activePractice ? state : readState(id); return hasDays(s) || s.archives?.length || PRACTICES[id].custom; }) : [activePractice], out = [];
-  if (!ids.length || (!everything && !hasDays(state) && !state.archives?.length && !PRACTICES[activePractice].custom)) { toast('There is nothing to save yet.'); return; }
-  try { for (const id of ids) out.push(await portablePracticeBackup(id === activePractice ? state : readState(id), id)); } catch (e) { toast('The copy could not be made. ' + e.message, 6000); return; }
-  downloadFile(`vratha-${everything ? 'everything' : activePractice}-${todayISO()}.json`, JSON.stringify(everything ? { vratha: 1, savedAt: new Date().toISOString(), practices: out } : out[0]), 'application/json');
-  await practiceLock(() => { sync(); state.lastBackup = new Date().toISOString(); saveState(); render(); }); settingsText(); toast('Copy saved to your downloads.');
+  await saveNote(); let out;
+  try { out = await gather(everything); } catch (e) { toast('The copy could not be made. ' + e.message, 6000); return; }
+  if (!out.ids.length) { toast('There is nothing to save yet.'); return; }
+  const name = `vratha-${everything ? 'everything' : activePractice.startsWith('custom') ? 'my-practice' : activePractice}-${todayISO()}.json`, text = JSON.stringify(everything ? { vratha: 1, savedAt: new Date().toISOString(), practices: out.practices, preferences } : out.practices[0]), file = new File([text], name, { type: 'application/json' });
+  let sent = false; if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); sent = true; } catch (e) { if (e.name === 'AbortError') return; } }
+  if (!sent) downloadFile(name, text, 'application/json');
+  await practiceLock(() => { sync(); state.lastBackup = new Date().toISOString(); saveState(); render(); }); settingsText(); toast(sent ? 'Copy saved.' : 'Copy saved to your downloads.');
 }
 $('importFile').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
   try {
     if (file.size > 400 * 1024 * 1024) throw new Error('This file is too large.');
     let data; try { data = JSON.parse(await file.text()); } catch (_) { throw new Error('This is not a file saved by Vratha.'); }
-    const list = Array.isArray(data?.practices) ? data.practices : [data]; if (!list.length || list.some(x => !validBackup(x))) throw new Error('This is not a file saved by Vratha, or it is damaged. Nothing was changed.');
-    const names = list.map(x => x.customPractice?.name || PRACTICES[x.practiceId || 'ganapati'].name), clash = list.filter(x => { try { const s = JSON.parse(localStorage.getItem(practiceStorageKey(x.practiceId || 'ganapati'))); return s && (Object.keys(s).some(k => /^d\d+$/.test(k) && dayRecorded(s[k])) || s.archives?.length); } catch (_) { return false; } });
-    if (clash.length && !await ask('Replace what is here?', `This copy holds ${names.join(', ')}. What this browser now has for ${clash.map(x => x.customPractice?.name || PRACTICES[x.practiceId || 'ganapati'].name).join(', ')} will be replaced.`, [['Replace', true, 'main'], ['Keep what is here', false]])) return;
-    for (const x of list) await restorePracticeBackup(x);
-    document.querySelectorAll('dialog[open]').forEach(x => x.close()); refreshCustomRegistry(); saveFailed = false; await switchPractice(list.length === 1 ? list[0].practiceId || 'ganapati' : activePractice); toast(`Brought back: ${names.join(', ')}.`, 5000);
+    await bringIn(data);
   } catch (error) { tell('stuck', 'file'); toast(error.message, 7000); }
 });
+async function bringIn(data) {
+    const list = Array.isArray(data?.practices) ? data.practices : [data]; if (!list.length || list.some(x => !validBackup(x))) throw new Error('This is not a file saved by Vratha, or it is damaged. Nothing was changed.');
+    const names = list.map(x => x.customPractice?.name || PRACTICES[x.practiceId || 'ganapati'].name), clash = list.filter(x => { try { const s = JSON.parse(localStorage.getItem(practiceStorageKey(x.practiceId || 'ganapati'))); return s && (Object.keys(s).some(k => /^d\d+$/.test(k) && dayRecorded(s[k])) || s.archives?.length); } catch (_) { return false; } });
+    const name = x => x.customPractice?.name || PRACTICES[x.practiceId || 'ganapati'].name;
+    const how = clash.length ? await ask('Both have progress', `The copy holds ${names.join(', ')}. This browser already has something for ${clash.map(name).join(', ')}. Combining keeps the larger count for each day of the same vow, and files a different vow under Earlier vows.`, [['Combine both', 'join', 'main'], ['Use only the copy', 'swap'], ['Keep what is here', null]]) : 'swap';
+    if (!how) return;
+    await saveNote(); stopAudio();
+    const before = list.map(x => { const k = practiceStorageKey(x.practiceId || 'ganapati'); return [k, localStorage.getItem(k)]; });
+    for (const x of list) await restorePracticeBackup(x, how === 'join' && clash.includes(x));
+    if (data.preferences && typeof data.preferences === 'object') { for (const k of ['script', 'readingSize', 'chime', 'haptics', 'speed', 'gap', 'version']) if (preferences[k] === undefined && ['string', 'number', 'boolean'].includes(typeof data.preferences[k])) preferences[k] = data.preferences[k]; savePreferences(); usePreferences(); }
+    document.querySelectorAll('dialog[open]').forEach(x => x.close()); refreshCustomRegistry(); saveFailed = false; noteFor = '';
+    await switchPractice(list.some(x => (x.practiceId || 'ganapati') === activePractice) ? activePractice : list[0].practiceId || 'ganapati');
+    const after = before.map(([k]) => localStorage.getItem(k));
+    toast(`${how === 'join' ? 'Combined' : 'Brought in'}: ${names.join(', ')}.`, 12000, list.some(x => x.customPractice) ? undefined : ['Undo', () => practiceLock(() => {
+      if (before.some(([k], i) => localStorage.getItem(k) !== after[i])) { toast('Something was recorded since, so this was left as it is.'); return; }
+      for (const [k, v] of before) if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+      load(); undos = []; noteFor = ''; render(); toast('Put back as it was.');
+    })]);
+}
+// Two records of one practice become one. The same vow keeps the larger count of each day; a different vow goes under Earlier vows once.
+function combine(mine, theirs) {
+  const daysOf = s => { const c = getPracticeConfig(s), out = {}; for (let d = 1; d <= c.days; d++) out['d' + d] = s['d' + d] ?? { marks: NO_MARKS(c.chants), temple: false, date: '' }; return out; };
+  const key = (days, c) => [days.d1?.date, c.chants, c.days].join(), said = days => Object.values(days).some(dayRecorded);
+  const both = (a, b, c) => { const out = structuredClone(a); for (const k of Object.keys(out)) { const x = out[k], y = b[k]; if (!y) continue; const done = dayIsComplete(x, c) || dayIsComplete(y, c); if (dayTotal(y) > dayTotal(x)) setDayTotal(x, dayTotal(y), c.chants); x.temple ||= y.temple; if (done && !dayIsComplete(x, c)) x.done = true; if (y.note && !x.note?.includes(y.note)) x.note = (x.note ? x.note + '\n' + y.note : y.note).slice(0, 2000); } return out; };
+  const [top, low] = (theirs.updatedAt || 0) > (mine.updatedAt || 0) && said(daysOf(theirs)) || !said(daysOf(mine)) ? [theirs, mine] : [mine, theirs];
+  const out = structuredClone(top), c = getPracticeConfig(top), here = daysOf(top), past = new Map();
+  const file = (days, cfg, id, endedAt) => { const k = key(days, cfg), old = past.get(k); past.set(k, old ? { ...old, days: both(old.days, days, cfg) } : { id, endedAt, config: cfg, days: structuredClone(days) }); };
+  for (const s of [mine, theirs]) for (const a of s.archives || []) file(a.days, pastConfig(a), a.id || String(Date.parse(a.endedAt)), a.endedAt);
+  if (said(daysOf(low))) file(daysOf(low), { ...getPracticeConfig(low) }, 'v' + Date.now(), new Date().toISOString());
+  const k = key(here, c), same = past.get(k); if (same) { Object.assign(out, both(here, same.days, c)); past.delete(k); }
+  if (hasDays(top)) out.config = { ...c };
+  out.archives = [...past.values()]; const taken = new Set(); for (const a of out.archives) { while (taken.has(a.id)) a.id += '+'; taken.add(a.id); }
+  if (mine.lastBackup) out.lastBackup = mine.lastBackup; return out;
+}
+// ── The same copy as text, for moving between browsers without a file. It is squeezed, never sent anywhere.
+const shrink = st => JSON.parse(JSON.stringify(st, (k, v) => k === 'marks' && Array.isArray(v) ? v.filter(Boolean).length : v));
+const grow = (st, c = getPracticeConfig(st)) => {
+  const fix = (x, n) => { if (x && Number.isInteger(x.marks) && x.marks >= 0 && x.marks <= n) x.marks = Array.from({ length: n }, (_, i) => i < x.marks); };
+  for (const k of Object.keys(st)) if (/^d\d+$/.test(k)) fix(st[k], c.chants);
+  if (Array.isArray(st.archives)) for (const a of st.archives) for (const x of Object.values(a?.days || {})) fix(x, pastConfig(a).chants); return st;
+};
+const through = async (bytes, s) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(s)).arrayBuffer());
+const mark = b => { let n = 7; for (const x of b) n = (n * 31 + x) % 1679616; return n.toString(36).padStart(4, '0'); };
+async function makeCode() {
+  await saveNote(); const { ids, practices } = await gather(true, false); if (!ids.length) return null;
+  let bytes = new TextEncoder().encode(JSON.stringify({ vratha: 1, savedAt: new Date().toISOString(), practices: practices.map(shrink), preferences })), kind = 'T';
+  if (globalThis.CompressionStream) { bytes = await through(bytes, new CompressionStream('deflate')); kind = 'Z'; }
+  let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return `VRATHA-${kind}${mark(bytes)}-${btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}-END`;
+}
+async function readCode(text) {
+  const t = text.replace(/[\s\u200b\ufeff]+/g, ''), m = /VRATHA-([TZ])([0-9a-z]{4})-([\w-]+)-END/.exec(t);
+  if (!m) throw new Error(/VRATHA-/.test(t) ? 'Part of the code is missing. Copy all of it, from VRATHA to END.' : 'This is not a code from Vratha. It starts with VRATHA and finishes with END.');
+  let bytes; try { bytes = Uint8Array.from(atob(m[3].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); } catch (_) { bytes = null; }
+  if (!bytes || mark(bytes) !== m[2]) throw new Error('Part of the code is missing or changed. Copy all of it again.');
+  if (m[1] === 'Z') { if (!globalThis.DecompressionStream) throw new Error('This browser is too old to read a code. Use a saved file instead.'); bytes = await through(bytes, new DecompressionStream('deflate')); }
+  const data = JSON.parse(new TextDecoder().decode(bytes)); if (Array.isArray(data?.practices)) data.practices.forEach(x => x && grow(x)); return data;
+}
+async function openMove() {
+  document.querySelectorAll('dialog[open]').forEach(x => x.close()); $('codeOut').value = ''; $('codeIn').value = ''; $('codeError').textContent = ''; $('moveNote').textContent = '';
+  const { ids } = await gather(true, false), own = Object.values(PRACTICES).some(p => p.custom && !p.en); $('moveOut').hidden = !ids.length; $('moveNone').hidden = Boolean(ids.length); $('moveNone').textContent = own ? 'Your own mantra here is a picture or recording, which a code cannot hold. Use Save a copy of everything in Settings.' : 'There is nothing recorded in this browser yet.'; openDialog('moveDialog'); if (!ids.length) return;
+  const code = await makeCode(); $('codeOut').value = code; const files = [];
+  for (const id of Object.keys(PRACTICES)) if (PRACTICES[id].custom && mediaEntries(await mediaStore(id).catch(() => null) || emptyMedia()).length) files.push(PRACTICES[id].name);
+  $('moveNote').textContent = files.length ? `The code leaves out pictures and recordings (${files.join(', ')}). Use the file for those.` : '';
+}
+async function copyCode() {
+  const t = $('codeOut'); try { await navigator.clipboard.writeText(t.value); toast('Code copied. Paste it in the other browser.', 6000); } catch (_) { t.focus(); t.select(); toast('Press and hold the code, then choose Copy.', 6000); }
+}
+async function pasteCode() {
+  $('codeError').textContent = ''; try { await bringIn(await readCode($('codeIn').value)); } catch (e) { $('codeError').textContent = e instanceof SyntaxError ? 'This code cannot be read.' : e.message; }
+}
+
+const clearToday = () => { const d = todayIndex(); $('overDialog').close(); if (!d || !dayRecorded(day(d))) return toast('Nothing is recorded today.'); return changeDay(d, x => { setDayTotal(x, 0, config.chants); x.temple = false; }, { message: '', celebrate: false }).then(ok => { if (ok) toast('Today is back to zero.', 9000, ['Undo', undoLast]); else toast('Only a note is recorded today. It was left as it is.'); }); };
+const restart = () => { $('overDialog').close(); return changePlan(() => { const same = { ...config }; archive(); config = same; layOut(todayISO()); }, 'Day 1 is today. The days before are under Earlier vows.').then(ok => { if (ok) scrollTo(0, 0); }); };
+function openOver() {
+  const d = todayIndex(), x = d && day(d); document.querySelectorAll('dialog[open]').forEach(x => x.close());
+  $('overToday').hidden = !(x && (dayTotal(x) || x.temple)); $('overToday').lastElementChild.textContent = x ? `Takes away today’s ${many(dayTotal(x), 'chant')}. Other days stay.` : '';
+  $('overVow').hidden = !begun(); $('overVow').lastElementChild.textContent = `Again ${many(config.chants, 'chant')} a day for ${many(config.days, 'day')}. The days so far stay in your totals.`;
+  $('overErase').firstElementChild.textContent = `Erase ${PRACTICES[activePractice].name}`; $('overNew').hidden = !begun(); openDialog('overDialog');
+}
+async function eraseAll() {
+  const answer = await ask('Erase everything?', 'Every practice, count, note, earlier vow, mantra of your own and setting will be removed from this browser. This cannot be undone.', [['Save a copy first', 'copy', 'main'], ['Erase everything', true, 'danger'], ['Keep it', null]]);
+  if (answer === 'copy') return backup(true); if (!answer) return;
+  stopAudio(); clearTimeout(noteTimer); noteTimer = null;
+  try {
+    await practiceLock(async () => {
+      for (const id of Object.keys(PRACTICES)) if (PRACTICES[id].custom) await mediaStore(id, undefined, true);
+      for (const box of [localStorage, sessionStorage]) for (const k of Object.keys(box)) if (/^(vratha_|ganapatiVratha)/.test(k) && k !== 'vratha_theme') box.removeItem(k);
+    });
+    practiceUpdates?.postMessage({ erased: true }); erased = true; location.replace(location.pathname);
+  } catch (_) { toast('Something could not be removed. Please try again.', 6000); }
+}
+let erased = false; // stops this page writing anything back while it closes
 async function reset() {
-  const name = PRACTICES[activePractice].name; if (!await ask(`Erase ${name}?`, 'Its counts, notes and earlier vows will be removed from this browser. This cannot be undone.', [['Save a copy first', 'copy', 'main'], ['Erase', true, 'danger'], ['Keep it', false]]).then(a => a === 'copy' ? backup(false).then(() => false) : a)) return;
-  stopAudio(); await practiceLock(() => { state = { sharedCountMigrated: true }; config = getPracticeConfig(state); undoEntry = null; noteFor = ''; saveState(); }); $('settingsDialog').close(); render(); toast(`${name} was erased.`);
+  const name = PRACTICES[activePractice].name; if (!await ask(`Erase ${name}?`, 'Its counts, notes and earlier vows will be removed from this browser.', [['Save a copy first', 'copy', 'main'], ['Erase', true, 'danger'], ['Keep it', false]]).then(a => a === 'copy' ? backup(false).then(() => false) : a)) return;
+  clearTimeout(noteTimer); noteTimer = null; $('settingsDialog').close(); $('overDialog').close(); noteFor = ''; await changePlan(() => { state = { sharedCountMigrated: true }; }, `${name} was erased.`);
 }
 function settingsText() {
   $('settingsPlan').textContent = `${PRACTICES[activePractice].name}: ${many(config.chants, 'chant')} a day for ${many(config.days, 'day')}${config.templeRequired ? ', with a temple visit' : ''}.`;
   $('lastBackup').textContent = state.lastBackup ? `Last copy: ${new Date(state.lastBackup).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.` : 'No copy saved yet.';
   const past = state.archives || []; $('pastSection').hidden = !past.length;
-  $('archiveList').replaceChildren(...[...past].reverse().map(a => { const g = pastConfig(a), xs = Object.values(a.days), box = el('details', null, { className: 'past' }); box.append(el('summary', `${fmtDate(a.days.d1?.date) || 'No date'}: ${xs.filter(x => dayIsComplete(x, g)).length} of ${g.days} days, ${many(xs.reduce((s, x) => s + dayTotal(x), 0), 'chant')}`)); xs.forEach((x, i) => { if (dayRecorded(x)) box.append(el('p', `Day ${i + 1}, ${fmtDate(x.date)}: ${dayTotal(x)} of ${g.chants}${x.temple ? ', temple' : ''}${x.note ? '. ' + x.note : ''}`)); }); return box; }));
+  $('archiveList').replaceChildren(...[...past].reverse().map(a => { const g = pastConfig(a), xs = Object.values(a.days), box = el('details', null, { className: 'past' }); box.append(el('summary', `${fmtDate(a.days.d1?.date) || 'No date'}: ${xs.filter(x => dayIsComplete(x, g)).length} of ${g.days} days, ${many(xs.reduce((s, x) => s + dayTotal(x), 0), 'chant')}`)); xs.forEach((x, i) => { if (dayRecorded(x)) box.append(el('p', `Day ${i + 1}, ${fmtDate(x.date)}: ${dayTotal(x)} of ${g.chants}${x.temple ? ', temple' : ''}${x.note ? '. ' + x.note : ''}`)); }); const b = el('button', 'Delete this earlier vow', { type: 'button', className: 'danger', onclick: () => dropPast(a.id) }); b.dataset.tip = 'Takes it out of your totals too.'; box.append(b); return box; }));
 }
+async function dropPast(id) { if (await changePlan(() => { state.archives = state.archives.filter(a => a.id !== id); }, 'That earlier vow was deleted.')) settingsText(); }
 function remind() {
   const time = $('reminderTime').value; if (!/^\d{2}:\d{2}$/.test(time)) { toast('Choose a time.'); return; }
   const today = todayISO(), first = day(1)?.date, from = first > today ? first : today, last = day(config.days)?.date; if (last && last < today) { toast('This vow has ended. Begin a new one first.'); return; }
@@ -575,25 +700,28 @@ const ACTS = {
   temple: () => changeDay(todayIndex(), x => { x.temple = !x.temple; }, { message: 'Temple visit updated' }),
   listen: () => audioRun ? stopAudio() : openDialog('listenDialog'), play: playAudio, read: () => { renderReader(); openDialog('readerDialog'); },
   settings: () => { settingsText(); openDialog('settingsDialog'); }, help: () => openDialog('helpDialog'), close: b => b.closest('dialog').close(), fill: () => { $('dayChants').value = Math.max(+$('dayChants').value, config.chants); },
-  card: shareCard, backup: () => backup(false), 'backup-all': () => backup(true), restore: () => $('importFile').click(), remind, reset,
+  card: shareCard, backup: () => backup(false), 'backup-all': () => backup(true), over: openOver, 'clear-today': clearToday, restart, 'erase-all': eraseAll, move: openMove, 'copy-code': copyCode, 'paste-code': pasteCode, 'set-today': () => openDay(todayIndex()), restore: () => $('importFile').click(), remind, reset,
   custom: () => { $('chooserDialog').close(); openCustomEditor(); }, 'edit-custom': () => { $('settingsDialog').close(); openCustomEditor(true); }, 'delete-custom': deleteCustomPractice,
   share: async () => { const url = 'https://vratha.chandralanka.com/' + (activePractice === 'ganapati' || PRACTICES[activePractice].custom ? '' : '?practice=' + activePractice); try { if (navigator.share) await navigator.share({ title: 'Vratha', text: 'A quiet way to keep a daily naam jaap', url }); else { await navigator.clipboard.writeText(url); toast('Link copied.'); } } catch (e) { if (e.name !== 'AbortError') toast(url, 8000); } },
 };
 function act(name, from) { return ACTS[name]?.(from); }
-document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act, b); const d = e.target.closest('.day'); if (d) openDay(+d.dataset.day); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act, b); const d = e.target.closest('.day'); if (d && d.dataset.day) openDay(+d.dataset.day); });
 
 // ── Staying in step ──
 const refresh = () => { if (sync()) { if (audioRun) stopAudio(); noteFor = noteTimer ? noteFor : ''; } render(); };
-if (practiceUpdates) practiceUpdates.onmessage = e => { if (e.data?.practiceId === activePractice) refresh(); };
+if (practiceUpdates) practiceUpdates.onmessage = e => { if (e.data?.erased) { erased = true; location.reload(); } else if (e.data?.practiceId === activePractice) refresh(); };
 addEventListener('storage', e => { if (e.key === null || e.key === practiceStorageKey(activePractice)) refresh(); });
-let shownDay = todayISO(); const newDay = () => { if (shownDay !== todayISO()) { shownDay = todayISO(); undoEntry = null; if (audioRun) stopAudio(); saveNote().then(() => { noteFor = ''; render(); }); } };
+let shownDay = todayISO(); const newDay = () => { if (shownDay !== todayISO()) { shownDay = todayISO(); undos = []; if (audioRun) stopAudio(); saveNote().then(() => { noteFor = ''; render(); }); } };
 setInterval(newDay, 20000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNote(); else { newDay(); refresh(); if (inFocus || audioRun) keepAwake(); } });
 addEventListener('pagehide', saveNote);
 
 // ── Opening ──
-$('completionSound').checked = Boolean(preferences.chime); $('hapticFeedback').checked = Boolean(preferences.haptics); $('hapticRow').hidden = !navigator.vibrate;
-$('audioSpeed').value = ['0.75', '1', '1.25'].includes(preferences.speed) ? preferences.speed : '1'; $('audioGap').value = ['0', '2', '5', '10'].includes(preferences.gap) ? preferences.gap : '0'; $('script').value = script(); setReading(preferences.readingSize || 22);
+function usePreferences() {
+  $('completionSound').checked = Boolean(preferences.chime); $('hapticFeedback').checked = Boolean(preferences.haptics); $('hapticRow').hidden = !navigator.vibrate;
+  $('audioSpeed').value = ['0.75', '1', '1.25'].includes(preferences.speed) ? preferences.speed : '1'; $('audioGap').value = ['0', '2', '5', '10'].includes(preferences.gap) ? preferences.gap : '0'; $('script').value = script(); setReading(preferences.readingSize || 22, false);
+}
+usePreferences();
 load();
 if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state)) { // counts kept by the very first audio player
   try { const old = JSON.parse(localStorage.getItem('vratha_audio_counts_v1')), d = todayIndex(); if (d && old?.date === todayISO() && Array.isArray(old.counts)) setDayTotal(day(d), Math.max(dayTotal(day(d)), ...old.counts.filter(Number.isInteger)), config.chants); } catch (_) {}
@@ -602,7 +730,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=12' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=13' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {

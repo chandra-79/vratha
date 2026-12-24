@@ -149,10 +149,12 @@ function renderReaderAttachments() {
 function fileAsDataURL(blob) {
   return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read an attachment.'));reader.readAsDataURL(blob);});
 }
-async function portablePracticeBackup(data,id) {
+async function portablePracticeBackup(data,id,files=true) {
   const snapshot=structuredClone(data);snapshot.practiceId=id;
+  const most=getPracticeConfig(snapshot).days;for(const k of Object.keys(snapshot))if(/^d\d+$/.test(k)&&+k.slice(1)>most)delete snapshot[k];
   if(!PRACTICES[id]?.custom)return snapshot;
   snapshot.customPractice=customDefinition(PRACTICES[id]);
+  if(!files)return snapshot;
   const media=await mediaStore(id)||emptyMedia();
   async function encode(item){return item?{name:item.name,data:await fileAsDataURL(item.blob)}:null;}
   snapshot.media={references:await Promise.all(media.references.map(encode)),audio:await encode(media.audio),cover:await encode(media.cover)};
@@ -171,14 +173,14 @@ async function decodeBackupMedia(bundle) {
   if(references.some(item=>!item))throw new Error('Invalid reading sheet.');
   const media={references,audio:await decode(bundle.audio,'audio'),cover:await decode(bundle.cover,'cover')};validateMediaSize(media);return media;
 }
-async function restorePracticeBackup(data) {
+async function restorePracticeBackup(data,join=false) {
   if(!validBackup(data))throw new Error('Invalid practice backup.');
   const id=data.practiceId||'ganapati';
   const definition=data.customPractice?customDefinition(data.customPractice):null;
   if(definition&&(definition.id!==id||!validCustomPractice(definition)))throw new Error('Invalid category definition.');
-  const media=definition?await decodeBackupMedia(data.media):null;
+  const media=!definition?null:data.media===undefined?await mediaStore(id)||emptyMedia():await decodeBackupMedia(data.media);
   if(definition&&!definition.en&&!media.references.length&&!media.audio)throw new Error('This category has no mantra content.');
-  const clean=structuredClone(data);delete clean.customPractice;delete clean.media;delete clean.lastBackup;
+  let clean=structuredClone(data);delete clean.customPractice;delete clean.media;delete clean.lastBackup;
   stopAudio();
   await practiceLock(async()=>{
     const previousDefinition=definition?localStorage.getItem(CUSTOM_PREFIX+id):null;
@@ -188,6 +190,7 @@ async function restorePracticeBackup(data) {
         await mediaStore(id,media);
         localStorage.setItem(CUSTOM_PREFIX+id,JSON.stringify({...definition,revision:Date.now()}));
       }
+      if(join)clean=combine(readState(id),clean);
       // Persist before switching so configurePractice sees the restored goals.
       clean.updatedAt=Date.now();clean.practiceId=id;clean.sharedCountMigrated=true;
       localStorage.setItem(practiceStorageKey(id),JSON.stringify(clean));

@@ -17,7 +17,8 @@ Run it: `python3 -m http.server 8765 --bind 127.0.0.1`, then open http://127.0.0
 
 ## Rules to keep
 
-- Saved progress stays readable. Ganapati is under `ganapatiVratha_v2`, the others under `vratha_practice_<id>_v1`. `marks` holds chants up to the goal, `extra` the ones after it. Records with no `config` mean 21 chants, 48 days and a daily temple visit.
+- Saved progress stays readable. Ganapati is under `ganapatiVratha_v2`, the others under `vratha_practice_<id>_v1`. `marks` holds chants up to the goal, `extra` the ones after it. Records with no `config` mean 21 chants, 48 days and a daily temple visit. `done` marks a day finished before the goal was raised.
+- A vow can be shortened, lengthened, moved or restarted at any time (`reshape`, `restart`). Anything already said goes under Earlier vows, so totals never fall by accident. `node tests/vow.cjs <address> <folder with node_modules>` checks this, the resets, and moving between browsers by code or file (`makeCode`, `readCode`, `combine`).
 - Progress is never put in a cookie. Older cookies are read once, merged if newer, and removed.
 - Every release: raise the number in `sw.js` (`VERSION` and each `?v=`) and in `index.html`.
 - The service worker must not claim a page on its first visit. That is what used to cut recordings off.

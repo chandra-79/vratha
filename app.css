@@ -20,7 +20,7 @@ button:hover{border-color:var(--mark)} button:disabled{opacity:.45;cursor:defaul
 a{color:var(--mark);text-underline-offset:4px}
 :focus-visible{outline:3px solid var(--mark);outline-offset:3px}
 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.medallion,.foot svg,#malaArt svg{stroke:none}
+.foot svg,#malaArt svg{stroke:none}
 button svg{width:21px;height:21px;flex:none}
 .main{background:#8a3a10;border-color:#8a3a10;color:#fff} [data-theme=dark] .main{background:#ffb866;border-color:#ffb866;color:#2a1405}
 .danger{color:var(--bad);border-color:var(--bad);background:none}
@@ -139,8 +139,12 @@ dialog h3{margin-top:4px} dialog fieldset{border:0;margin:0;padding:0;min-width:
 .bless{text-align:center;justify-items:center} .bless .row{justify-content:center} #blessArt,#finishArt{width:min(180px,46vw);aspect-ratio:1;border-radius:50%;overflow:hidden;box-shadow:0 0 0 5px #c8791a} #finishArt{width:min(250px,60vw)} #blessArt img,#finishArt img{width:100%;height:100%;object-fit:cover}
 blockquote{display:grid;gap:12px;padding:16px 0;border-block:1px solid var(--line);width:100%} #blessSa{font:400 21px/1.6 Show,serif;white-space:pre-line;color:var(--mark)} #blessEn{font-size:19px;text-wrap:pretty} cite{font-style:normal;color:var(--soft);font-size:15px} .bless .sums{width:100%;text-align:left}
 .past{display:grid;gap:8px;border-top:1px solid var(--line);padding:6px 0} .past p{font-size:15px;color:var(--soft)}
-.toast{position:fixed;z-index:30;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);background:#2a1a10;color:#fff4e2;border:1px solid #8a6a4a;padding:10px 18px;border-radius:26px;display:flex;align-items:center;gap:14px} .toast button{background:none;border:0;color:#ffc27a;text-decoration:underline;padding:0 4px}
+.toast{position:fixed;z-index:30;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100vw - 200px));pointer-events:none;background:#2a1a10;color:#fff4e2;border:1px solid #8a6a4a;padding:10px 18px;border-radius:26px;display:flex;align-items:center;gap:14px} .toast button{pointer-events:auto;background:none;border:0;color:#ffc27a;text-decoration:underline;padding:0 4px}
 @media(max-width:380px){.bar{gap:4px}.tools{gap:5px}.brand{font-size:21px;gap:6px}.brand img{width:28px;height:28px}.bar .chip{padding:8px 12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:1152px){.foot{margin-inline:16px}}
 @media print{.stage,.corner,.foot,.toast,#notices{display:none}}
+#moveDialog textarea{font:15px/1.4 ui-monospace,Menlo,monospace;word-break:break-all} #moveDialog section{display:grid;gap:12px} #setToday{justify-self:start}
+/* The message sits at the bottom, clear of the top buttons, the beads and the helper. */
+body:has(.corner.talk:not(.away)) .toast{bottom:calc(110px + env(safe-area-inset-bottom))}
+@media(max-width:760px){.toast{left:10px;transform:none;max-width:calc(100vw - 104px)}}

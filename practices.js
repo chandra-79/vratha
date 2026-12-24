@@ -63,18 +63,21 @@ function practiceCookieKey(id) { return id === 'ganapati' ? 'gvt2' : 'gvt_'+id; 
 // Saved progress from before goals could be changed meant 21 chants, 48 days and a temple visit every day.
 const OLD_CONFIG = Object.freeze({ chants: 21, days: 48, templeRequired: true });
 const NEW_CONFIG = Object.freeze({ chants: 21, days: 48, templeRequired: false });
+const MOST = 1008 * 365; // the most chants one vow can hold, so that it fits in a browser
 const NO_MARKS = n => new Array(n).fill(false);
 function validConfig(config) {
-  return config && Number.isInteger(config.chants) && config.chants >= 1 && config.chants <= 1008 && Number.isInteger(config.days) && config.days >= 1 && config.days <= 365 && typeof config.templeRequired === 'boolean';
+  return config && Number.isInteger(config.chants) && config.chants >= 1 && config.chants <= 10008 && config.chants * config.days <= MOST && Number.isInteger(config.days) && config.days >= 1 && config.days <= 365 && typeof config.templeRequired === 'boolean';
 }
 function hasDays(st) { return Object.keys(st || {}).some(k => /^d\d+$/.test(k)); }
 function getPracticeConfig(st) { return validConfig(st?.config) ? st.config : { ...(hasDays(st) ? OLD_CONFIG : NEW_CONFIG) }; }
 // marks holds the chants up to the goal; extra counts the ones said after it.
 function dayTotal(day) { let n = day?.extra || 0; if (day) for (const m of day.marks) if (m) n++; return n; }
-function dayIsComplete(day, config) { return Boolean(day && dayTotal(day) >= config.chants && (!config.templeRequired || day.temple)); }
+// done marks a day that was completed before the goal was raised. It stays complete until its count is changed.
+function dayIsComplete(day, config) { return Boolean(day && (day.done || (dayTotal(day) >= config.chants && (!config.templeRequired || day.temple)))); }
 function setDayTotal(day, total, chants) {
   day.marks = Array.from({ length: chants }, (_, i) => i < total);
   if (total > chants) day.extra = total - chants; else delete day.extra;
+  delete day.done;
 }
 function dayRecorded(day) { return Boolean(day && (dayTotal(day) || day.temple || day.note)); }
 
@@ -129,7 +132,7 @@ function tidyState(st) {
     if (!day || typeof day !== 'object') { if (hasDays(st)) st[k] = { marks: NO_MARKS(config.chants), temple: false, date: '' }; continue; }
     if (!Array.isArray(day.marks)) day.marks = NO_MARKS(config.chants);
     if (!Number.isInteger(day.extra) || day.extra < 1) delete day.extra;
-    if (day.marks.length !== config.chants) setDayTotal(day, dayTotal(day), config.chants);
+    if (day.marks.length !== config.chants) { const done = day.done; setDayTotal(day, dayTotal(day), config.chants); if (done) day.done = true; }
     day.temple = Boolean(day.temple); if (typeof day.date !== 'string') day.date = '';
     const old = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(day.date); if (old) day.date = `${old[3]}-${old[2]}-${old[1]}`;
   }
