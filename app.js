@@ -730,7 +730,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=13' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=14' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {

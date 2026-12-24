@@ -1,7 +1,7 @@
 // Keeps Vratha working without a connection. Change VERSION, and ?v= in index.html, with every release.
 // The page and its files are kept together as one set, so an old page never meets new code. Recordings have their own store.
-const VERSION = 'vratha-cache-v13', RECORDINGS = 'vratha-recordings-1';
-const SHELL = ['./', 'app.css?v=13', 'art.js?v=13', 'practices.js?v=13', 'mantras.js?v=13', 'verses.js?v=13', 'custom-practices.js?v=13', 'app.js?v=13', 'chiku.js?v=13', 'manifest.webmanifest', 'icon.svg', 'assets/favicon.png', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/manthram-telugu.webp', 'assets/ganga-names-telugu.webp', 'fonts/rozha-one-latin-400-normal.woff2', 'fonts/rozha-one-devanagari-400-normal.woff2', 'fonts/source-sans-3.woff2', 'fonts/source-sans-3-ext.woff2', 'fonts/tiro-telugu.woff2'];
+const VERSION = 'vratha-cache-v14', RECORDINGS = 'vratha-recordings-1';
+const SHELL = ['./', 'app.css?v=14', 'art.js?v=14', 'practices.js?v=14', 'mantras.js?v=14', 'verses.js?v=14', 'custom-practices.js?v=14', 'app.js?v=14', 'chiku.js?v=14', 'manifest.webmanifest', 'icon.svg', 'assets/favicon.png', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/manthram-telugu.webp', 'assets/ganga-names-telugu.webp', 'fonts/rozha-one-latin-400-normal.woff2', 'fonts/rozha-one-devanagari-400-normal.woff2', 'fonts/source-sans-3.woff2', 'fonts/source-sans-3-ext.woff2', 'fonts/tiro-telugu.woff2'];
 const PAINTINGS = ['ganapati', 'rama', 'krishna', 'hanuman', 'shiva', 'mrityunjaya', 'narayana', 'gayatri', 'durga', 'lakshmi', 'saraswati', 'ganga', 'subrahmanya', 'custom'];
 SHELL.push(...PAINTINGS.flatMap(n => [`assets/art/${n}-round.webp`, `assets/art/${n}-small.webp`]));
 const SOUND = ['Manthram.mpeg', 'Manthram_Variation.mp3', ...['rama', 'krishna', 'hanuman', 'shiva', 'mrityunjaya', 'narayana', 'gayatri', 'durga', 'lakshmi', 'saraswati', 'ganga', 'subrahmanya'].map(n => `audio/${n}.m4a`)];

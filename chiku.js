@@ -71,6 +71,7 @@ const PLACES = [
   ['Save a copy', 'save copy backup back export download safe move phone transfer sync lose', '[data-act=backup-all]', 'settings'],
   ['Bring back a copy', 'restore import bring back lost load phone transfer recover', '[data-act=restore]', 'settings'],
   ['Start over or erase', 'erase delete clear reset remove wipe zero restart over scratch', '#overButton'],
+  ['Send feedback', 'feedback email contact report problem bug broken suggest idea request thanks', '#feedback'],
   ['Move my data', 'move transfer phone browser device sync another switch code export import carry', '#moveButton'],
   ['Type today’s count', 'type number count many mala clicker enter set today add', '#setToday'],
   ['Share a picture', 'share picture image card post whatsapp friend progress', '[data-act=card]'],

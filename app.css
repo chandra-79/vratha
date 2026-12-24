@@ -148,3 +148,5 @@ blockquote{display:grid;gap:12px;padding:16px 0;border-block:1px solid var(--lin
 /* The message sits at the bottom, clear of the top buttons, the beads and the helper. */
 body:has(.corner.talk:not(.away)) .toast{bottom:calc(110px + env(safe-area-inset-bottom))}
 @media(max-width:760px){.toast{left:10px;transform:none;max-width:calc(100vw - 104px)}}
+.foot .keep{flex-basis:100%;border-top:1px solid var(--line);padding-top:10px;font-size:15px;color:var(--soft)} .foot .keep a{color:var(--soft)}
+#askHelper{gap:.3em}
