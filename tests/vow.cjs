@@ -65,5 +65,8 @@ const G = 'ganapatiVratha_v2', R = 'vratha_practice_rama_v1';
   // The largest vow still fits
   const big = vow(-300, 300, 1008, 365); z = await open({ [G]: big }); const t0 = Date.now(), c3 = await code(z); ok('a very large vow makes a short code', c3.length < 6000 && Date.now() - t0 < 4000, [c3.length, Date.now() - t0]); p = await open(); await paste(p, c3); ok('and arrives whole', (await st(p)).d300.marks.length === 1008 && /300 complete/.test(await txt(p, '#journeySummary')));
 
+  // The logo moves with the page and comes home
+  p = await open('?practice=krishna'); await wait(p, 600); const turned = () => p.evaluate(() => { const d = document.querySelector('#logo').getContext('2d').getImageData(0, 0, 128, 128).data, o = globalThis.atRest ??= d; let n = 0; for (let i = 0; i < d.length; i++) if (d[i] !== o[i]) n++; return n; }); await p.bringToFront(); await turned(); const roll = y => p.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), y);
+  await roll(500); await wait(p, 200); const far = await turned(); await p.waitForFunction(() => document.querySelector('#logo').dataset.step === '0', null, { timeout: 20000 }).catch(() => {}); ok('the logo turns with scrolling and returns to its start', far > 500 && await turned() === 0, [far, await turned()]); await p.emulateMedia({ reducedMotion: 'reduce' }); await roll(1000); await wait(p, 250); ok('and stays still when asked', await turned() === 0, await turned());
   ok('no page errors', !errs.length, errs); fs.rmSync(dir, { recursive: true }); console.log(bad ? bad + ' FAILED' : 'all passed'); await b.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('STOPPED', e.message.slice(0, 900)); process.exit(1); });

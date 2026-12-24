@@ -439,7 +439,7 @@ async function playAudio() {
   if (counts && !todayIndex()) { toast('There is no day of your vow today. Turn off counting to listen anyway.', 5000); return; }
   if (!player.getAttribute('src')) setRecording();
   const run = audioRun = { counts, id: activePractice, date: todayISO(), cycle: state.cycleId }; channel?.postMessage('playing'); renderAudio(); keepAwake();
-  if (navigator.mediaSession) { navigator.mediaSession.metadata = new MediaMetadata({ title: PRACTICES[run.id].title, artist: 'Vratha', artwork: [{ src: 'assets/icon-512.png', sizes: '512x512', type: 'image/png' }] }); navigator.mediaSession.setActionHandler('pause', stopAudio); navigator.mediaSession.setActionHandler('play', () => { if (!audioRun) playAudio(); }); }
+  if (navigator.mediaSession) { navigator.mediaSession.metadata = new MediaMetadata({ title: PRACTICES[run.id].title, artist: 'Vratha', artwork: [{ src: 'assets/icon-512-square.png', sizes: '512x512', type: 'image/png' }] }); navigator.mediaSession.setActionHandler('pause', stopAudio); navigator.mediaSession.setActionHandler('play', () => { if (!audioRun) playAudio(); }); }
   if (player.ended) player.currentTime = 0;
   await start(run);
 }
@@ -761,7 +761,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=16' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=17' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {

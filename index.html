@@ -26,12 +26,13 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"Vratha","url":"https://vratha.chandralanka.com/","applicationCategory":"LifestyleApplication","operatingSystem":"Any (web browser)","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"A private, offline naam jaap counter and vow tracker.","author":{"@type":"Person","name":"Chandra Lanka","url":"https://chandralanka.com"}}
 </script>
-<link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/logo-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/logo-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/rozha-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=16">
+<link rel="stylesheet" href="app.css?v=17">
 <script>
 // The colours are set before the page is drawn. Dark, unless light was chosen here or on chandralanka.com.
 {let t;try{t=localStorage.getItem('vratha_theme')}catch(e){}t=t||(document.cookie.match(/(?:^|; )mode=(dark|light)/)||[])[1];if(t==='light')document.documentElement.dataset.theme='light';try{document.documentElement.dataset.helper=JSON.parse(localStorage.getItem('vratha_helper')).mode||'quiet'}catch(e){document.documentElement.dataset.helper='quiet'}}
@@ -43,7 +44,7 @@
 <main>
 <section class="stage" id="stage" aria-labelledby="practiceName">
   <header class="bar">
-    <span class="brand"><img src="icon.svg" width="34" height="34" alt=""><b>Vratha</b></span>
+    <span class="brand"><canvas id="logo" width="128" height="128" data-steps="assets/logo-steps.webp" data-still="assets/logo-128.png" aria-hidden="true"></canvas><b>Vratha</b></span>
     <span class="tools">
       <button data-tip="Thirteen practices, each with its own count. Yours can join them." class="chip" type="button" data-act="chooser" id="chooserButton">Practices</button>
       <button data-tip="Changes day colours to night colours, and back." class="round" type="button" data-act="theme" id="themeButton" aria-label="Use light colours"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg></button>
@@ -238,12 +239,13 @@
 <aside id="ledge" class="corner" aria-label="Helper"><p id="chikuLine"></p><button type="button" id="chikuSeat" data-act="helper" data-tip="Yes? Ask me where anything is." aria-label="Ask Chiku"><span></span><i id="tipDot" hidden></i></button></aside>
 
 <noscript><p class="noscript">Vratha needs JavaScript to count and to remember your progress.</p></noscript>
-<script src="art.js?v=16"></script>
-<script src="practices.js?v=16"></script>
-<script src="mantras.js?v=16"></script>
-<script src="verses.js?v=16" defer></script>
-<script src="custom-practices.js?v=16"></script>
-<script src="app.js?v=16"></script>
-<script src="voice.js?v=16"></script>
+<script src="art.js?v=17"></script>
+<script src="practices.js?v=17"></script>
+<script src="mantras.js?v=17"></script>
+<script src="verses.js?v=17" defer></script>
+<script src="custom-practices.js?v=17"></script>
+<script src="logo.js?v=17"></script>
+<script src="app.js?v=17"></script>
+<script src="voice.js?v=17"></script>
 </body>
 </html>
