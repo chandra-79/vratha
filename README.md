@@ -9,7 +9,8 @@ Run it: `python3 -m http.server 8765 --bind 127.0.0.1`, then open http://127.0.0
 | `index.html`, `app.css`, `app.js` | the page, its look, and counting, days, recordings and dialogs |
 | `practices.js` | the thirteen practices and the rules for saved progress |
 | `custom-practices.js` | a person's own mantras, with files kept in IndexedDB |
-| `art.js` | the picture and colours of each practice, drawn by code |
+| `art.js` | the colours of each practice and where its painting is |
+| `assets/art/` | the paintings: `whole`, `round` for the beads and `small` for the list |
 | `mantras.js`, `verses.js` | made by `tools/build-content.mjs`; do not edit by hand |
 | `chiku.js` | the helper, a palm squirrel; its name, drawing and lines. Loaded last |
 | `sw.js` | offline use |

@@ -153,7 +153,7 @@ function drawMala() {
     beads = [...$('malaArt').querySelectorAll('.bead')]; artKey = '';
   }
   const art = activePractice + (coverURL || '');
-  if (art !== artKey) { artKey = art; const f = document.querySelector('.face'); f.replaceChildren(); if (coverURL) f.append(el('img', null, { src: coverURL, alt: '' })); else f.innerHTML = medallion(activePractice); }
+  if (art !== artKey) { artKey = art; const f = document.querySelector('.face'); f.replaceChildren(); f.append(el('img', null, { src: artURL(), alt: '' })); }
 }
 function lightBeads(n) {
   const size = beads.length, lit = n >= config.chants && config.chants <= MALA ? size : n && n % size === 0 ? size : n % size;
@@ -364,7 +364,7 @@ $('dayForm').addEventListener('submit', async e => {
 });
 
 // ── The day's verse, and the end of a vow ──
-const artURL = () => coverURL || 'data:image/svg+xml,' + encodeURIComponent(medallion(activePractice));
+const artURL = () => coverURL || painting(activePractice);
 function bless(d) {
   const [ref, sa, en] = GITA_VERSES[(d - 1) % GITA_VERSES.length], n = config.days - Array.from({ length: config.days }, (_, i) => complete(i + 1)).filter(Boolean).length;
   $('blessArt').replaceChildren(el('img', null, { src: artURL(), alt: '' })); $('blessTitle').textContent = `Day ${d} is complete`;
@@ -445,6 +445,7 @@ function renderReader() {
   if (p.how) box.append(el('h3', 'How it is recited'), ...p.how.map(t => el('p', t, { className: 'how' })));
   if (p.sheet) { const { title, ...pic } = p.sheet; box.append(el('h3', title), el('img', null, { ...pic, loading: 'lazy', className: 'sheet' })); }
   if (activePractice === 'ganapati') { box.append(el('h3', 'The original Telugu sheet'), el('img', null, { src: 'assets/manthram-telugu.webp', width: 1646, height: 1280, loading: 'lazy', className: 'sheet', alt: 'The three Ganapati prayers in Telugu, as given on the original sheet' })); }
+  if (p.painting) box.append(el('h3', 'The painting'), el('img', null, { src: painting(activePractice, 'whole'), width: 1024, height: 1024, loading: 'lazy', className: 'sheet', alt: p.painting }), el('small', 'Made with an image model, then checked by eye.'));
   if (p.source) { const s = el('small', 'Text compared with '), link = (h, t) => el('a', t, { href: h, target: '_blank', rel: 'noopener' }); s.append(link(p.source, new URL(p.source).hostname.replace('www.', ''))); if (p.source2) s.append(' and ', link(p.source2, 'its page for the second prayer')); p.more?.forEach(([h, t], i) => s.append(i === p.more.length - 1 ? ' and ' : ', ', link(h, t))); s.append('.'); s.dataset.tip = 'The page this text was compared with.'; box.append(s); }
   renderReaderAttachments();
 }
@@ -483,7 +484,7 @@ function openChooser() {
   $('gallery').replaceChildren(...Object.entries(PRACTICES).map(([id, p]) => {
     const st = id === activePractice ? state : readState(id), c = getPracticeConfig(st); let done = 0, any = false; for (let d = 1; d <= c.days; d++) { if (dayIsComplete(st['d' + d], c)) done++; any ||= Boolean(st['d' + d]?.date); }
     const b = el('button', null, { type: 'button', onclick: async () => { $('chooserDialog').close(); await switchPractice(id); scrollTo(0, 0); } }), disc = el('span', null, { className: 'disc' });
-    disc.append(el('img', null, { src: 'data:image/svg+xml,' + encodeURIComponent(medallion(id)), alt: '' })); if (id === activePractice) b.setAttribute('aria-current', 'true'); b.append(disc, el('b', p.name), el('small', any ? `${done} of ${c.days} days` : 'Not begun'));
+    disc.append(el('img', null, { src: painting(id, 'small'), alt: '' })); if (id === activePractice) b.setAttribute('aria-current', 'true'); b.append(disc, el('b', p.name), el('small', any ? `${done} of ${c.days} days` : 'Not begun'));
     if (p.custom) mediaStore(id).then(m => { if (m?.cover) { const u = URL.createObjectURL(m.cover.blob); disc.replaceChildren(el('img', null, { src: u, alt: '', onload: () => URL.revokeObjectURL(u) })); } }).catch(() => {});
     return b;
   })); openDialog('chooserDialog');
@@ -543,7 +544,7 @@ function remind() {
 // ── A picture to share ──
 async function shareCard() {
   const W = 1080, H = 1350, c = el('canvas', null, { width: W, height: H }), g = c.getContext('2d'), [deep, light] = COLOURS[activePractice] || COLOURS.custom, t = tallies(), name = PRACTICES[activePractice].name;
-  const img = new Image(); img.src = coverURL || 'data:image/svg+xml,' + encodeURIComponent(medallion(activePractice).replace('viewBox=', 'width="800" height="800" viewBox='));
+  const img = new Image(); img.src = artURL();
   await Promise.all([img.decode().catch(() => {}), document.fonts.load('60px Show', 'A').catch(() => {}), document.fonts.load('600 40px UI', 'A').catch(() => {})]);
   const bg = g.createRadialGradient(540, 430, 60, 540, 560, 900); bg.addColorStop(0, blend(deep, light, .84)); bg.addColorStop(1, blend(deep, '#0e0704', .4)); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   const disc = (x, y, r, fill) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = fill; g.fill(); }, d = todayIndex(), n = d ? dayTotal(day(d)) : 0;
