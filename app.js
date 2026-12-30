@@ -708,6 +708,7 @@ async function shareCard() {
 }
 
 // ── Light and dark, shared with chandralanka.com ──
+{ let own; addEventListener('beforeprint', () => { own ??= document.documentElement.dataset.theme; document.documentElement.dataset.theme = 'light'; }); addEventListener('afterprint', () => { if (own) document.documentElement.dataset.theme = own; own = undefined; }); } // paper is white
 function themeButton() { $('themeButton').setAttribute('aria-label', document.documentElement.dataset.theme === 'dark' ? 'Use light colours' : 'Use dark colours'); }
 function toggleTheme() {
   const m = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = m; themeButton();
@@ -771,7 +772,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=21' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=22' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {
