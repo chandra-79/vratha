@@ -32,7 +32,7 @@ async function checkedFile(file, kind) {
   const ascii=String.fromCharCode(...bytes);
   const matches={png:ascii.startsWith('\x89PNG\r\n\x1a\n'),jpg:bytes[0]===255&&bytes[1]===216,jpeg:bytes[0]===255&&bytes[1]===216,webp:ascii.startsWith('RIFF')&&ascii.slice(8,12)==='WEBP',pdf:ascii.startsWith('%PDF-'),wav:ascii.startsWith('RIFF')&&ascii.slice(8,12)==='WAVE',m4a:ascii.slice(4,8)==='ftyp',mp3:ascii.startsWith('ID3')||(bytes[0]===255&&(bytes[1]&224)===224),aac:bytes[0]===255&&(bytes[1]&240)===240,ogg:ascii.startsWith('OggS'),webm:bytes[0]===26&&bytes[1]===69&&bytes[2]===223&&bytes[3]===163};
   if(!matches[ext]) throw new Error(file.name+': the file contents do not match its format.');
-  return {name:file.name.slice(0,160),type:types[ext],blob:new Blob([file],{type:types[ext]})};
+  return {name:file.name.length>160?file.name.slice(0,155-ext.length)+'.'+ext:file.name,type:types[ext],blob:new Blob([file],{type:types[ext]})};
 }
 function mediaEntries(media) { return [...media.references,media.audio,media.cover].filter(Boolean); }
 function validateMediaSize(media) {
@@ -168,7 +168,10 @@ async function decodeBackupMedia(bundle) {
     if(typeof item.name!=='string'||item.name.length>160||typeof item.data!=='string'||!/^data:(image\/(png|jpeg|webp)|application\/pdf|audio\/(mpeg|wav|mp4|aac|ogg|webm));base64,[a-zA-Z0-9+/=]+$/.test(item.data))throw new Error('Invalid attachment.');
     const binary=atob(item.data.slice(item.data.indexOf(',')+1));
     const bytes=Uint8Array.from(binary,char=>char.charCodeAt(0));
-    return checkedFile(new File([bytes],item.name),kind);
+    // A long name kept by an earlier version may have lost its ending. The type still says what it is.
+    const ending={'image/png':'png','image/jpeg':'jpg','image/webp':'webp','application/pdf':'pdf','audio/mpeg':'mp3','audio/wav':'wav','audio/mp4':'m4a','audio/aac':'aac','audio/ogg':'ogg','audio/webm':'webm'}[item.data.slice(5,item.data.indexOf(';'))];
+    const name=/\.(png|jpe?g|webp|pdf|mp3|wav|m4a|aac|ogg|webm)$/i.test(item.name)?item.name:item.name.slice(0,150)+'.'+ending;
+    return checkedFile(new File([bytes],name),kind);
   }
   const references=await Promise.all(bundle.references.map(item=>decode(item,'reference')));
   if(references.some(item=>!item))throw new Error('Invalid reading sheet.');

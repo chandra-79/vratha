@@ -381,7 +381,11 @@ $('dayForm').addEventListener('submit', async e => {
   if (!validISODate(date)) { toast('Choose a date for this day.'); return; }
   stopAudio(); const was = day(d).date;
   if (date !== was) {
-    const by = dayNumber(date) - dayNumber(was), clash = []; for (let i = 1; i <= config.days; i++) if (i !== d && (!move || i < d) && day(i).date === date) clash.push(i);
+    const by = dayNumber(date) - dayNumber(was), clash = [], moving = i => i === d || (move && i > d), taken = new Set();
+    for (let i = 1; i <= config.days; i++) if (moving(i) && day(i).date) taken.add(addDays(day(i).date, by));
+    for (let i = 1; i <= config.days; i++) if (!moving(i) && taken.has(day(i).date)) clash.push(i);
+    // What was said stays where it can be seen: a day with something recorded never moves past today.
+    for (let i = 1; i <= config.days; i++) if (moving(i) && day(i).date && addDays(day(i).date, by) > todayISO() && (dayRecorded(day(i)) || (i === d && (n || temple || note)))) { toast(`Day ${i} has something recorded and would fall after today. Choose an earlier date.`, 6000); return; }
     if (clash.length) { toast(`Day ${clash[0]} already has that date.`); return; }
     await changePlan(() => { for (let i = d; i <= (move ? config.days : d); i++) if (day(i).date) day(i).date = addDays(day(i).date, by); }, null);
   }
@@ -412,9 +416,12 @@ let wakeLock = null, inFocus = false;
 async function setFocus(on) {
   if (on === inFocus) return; inFocus = on; document.body.classList.toggle('focus', on); $('leaveFocus').hidden = !on;
   tell('focus');
-  if (on) { scrollTo(0, 0); $('mala').focus({ preventScroll: true }); keepAwake(); } else { wakeLock?.release().catch(() => {}); wakeLock = null; $('focus').focus({ preventScroll: true }); }
+  if (on) { scrollTo(0, 0); $('mala').focus({ preventScroll: true }); keepAwake(); } else { if (!audioRun) letSleep(); $('focus').focus({ preventScroll: true }); }
 }
-async function keepAwake() { try { const w = await navigator.wakeLock?.request('screen'); if (inFocus || audioRun) wakeLock = w; else w?.release(); } catch (_) {} }
+// One hold on the screen at a time, so that letting go of it always lets the screen sleep.
+async function keepAwake() { if (wakeLock && !wakeLock.released) return; try { const w = await navigator.wakeLock?.request('screen'); if ((inFocus || audioRun) && (!wakeLock || wakeLock.released)) wakeLock = w; else w?.release().catch(() => {}); } catch (_) {} }
+function letSleep() { wakeLock?.release().catch(() => {}); wakeLock = null; }
+$('mala').addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }); // a key held down is one chant
 document.addEventListener('keydown', e => {
   if (!inFocus || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') { e.preventDefault(); setFocus(false); }
@@ -432,7 +439,7 @@ function setRecording() { stopAudio(); if (rescued) URL.revokeObjectURL(rescued)
 function renderAudio() {
   const on = Boolean(audioRun); $('listen').lastElementChild.textContent = on ? 'Pause' : 'Listen'; $('listen').querySelector('path').setAttribute('d', on ? 'M8 5v14M16 5v14' : 'M7 5v14l12-7Z'); $('play').textContent = on ? 'Pause' : $('countPlays').checked ? 'Play and count' : 'Play in the background'; globalThis.alongState?.(); tell('audio');
 }
-function stopAudio() { audioRun = null; clearTimeout(gapTimer); player.pause(); renderAudio(); if (!inFocus) { wakeLock?.release().catch(() => {}); wakeLock = null; } }
+function stopAudio() { audioRun = null; clearTimeout(gapTimer); player.pause(); renderAudio(); if (!inFocus) letSleep(); }
 async function playAudio() {
   if (audioRun) return stopAudio();
   const counts = $('countPlays').checked;
@@ -582,7 +589,7 @@ async function bringIn(data) {
     toast(`${how === 'join' ? 'Combined' : 'Brought in'}: ${names.join(', ')}.`, 12000, list.some(x => x.customPractice) ? undefined : ['Undo', () => practiceLock(() => {
       if (before.some(([k], i) => localStorage.getItem(k) !== after[i])) { toast('Something was recorded since, so this was left as it is.'); return; }
       for (const [k, v] of before) if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
-      load(); undos = []; noteFor = ''; render(); toast('Put back as it was.');
+      load(); undos = []; noteFor = ''; render(); renderTiles(); toast('Put back as it was.');
     })]);
 }
 // Two records of one practice become one. The same vow keeps the larger count of each day; a different vow goes under Earlier vows once.
@@ -638,7 +645,7 @@ async function pasteCode() {
   $('codeError').textContent = ''; try { await bringIn(await readCode($('codeIn').value)); } catch (e) { $('codeError').textContent = e instanceof SyntaxError ? 'This code cannot be read.' : e.message; }
 }
 
-const clearToday = () => { const d = todayIndex(); $('overDialog').close(); if (!d || !dayRecorded(day(d))) return toast('Nothing is recorded today.'); return changeDay(d, x => { setDayTotal(x, 0, config.chants); x.temple = false; }, { message: '', celebrate: false }).then(ok => { if (ok) toast('Today is back to zero.', 9000, ['Undo', undoLast]); else toast('Only a note is recorded today. It was left as it is.'); }); };
+const clearToday = () => { const d = todayIndex(); $('overDialog').close(); if (!d || !dayRecorded(day(d))) return toast('Nothing is recorded today.'); return changeDay(d, x => { setDayTotal(x, 0, config.chants); x.temple = false; }, { message: '', celebrate: false }).then(ok => { const cleared = undos.at(-1); if (ok) toast('Today is back to zero.', 9000, ['Undo', () => undos.at(-1) === cleared ? undoLast() : toast('Something was recorded since, so this was left as it is.')]); else toast('Only a note is recorded today. It was left as it is.'); }); };
 const restart = () => { $('overDialog').close(); return changePlan(() => { const same = { ...config }; archive(); config = same; layOut(todayISO()); }, 'Day 1 is today. The days before are under Earlier vows.').then(ok => { if (ok) scrollTo(0, 0); }); };
 function openOver() {
   const d = todayIndex(), x = d && day(d); document.querySelectorAll('dialog[open]').forEach(x => x.close());
@@ -687,7 +694,7 @@ async function shareCard() {
   await Promise.all([img.decode().catch(() => {}), document.fonts.load('60px Show', 'A').catch(() => {}), document.fonts.load('600 40px UI', 'A').catch(() => {})]);
   const bg = g.createRadialGradient(540, 430, 60, 540, 560, 900); bg.addColorStop(0, blend(deep, light, .84)); bg.addColorStop(1, blend(deep, '#0e0704', .4)); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   const disc = (x, y, r, fill) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = fill; g.fill(); }, d = todayIndex(), n = d ? dayTotal(day(d)) : 0;
-  const size = Math.min(config.chants, MALA), lit = d && n < config.chants ? n % size : size, R = 372, cy = 450;
+  const size = Math.min(config.chants, MALA), lit = d && n < config.chants ? n && n % size === 0 ? size : n % size : size, R = 372, cy = 450;
   const gap = Math.PI * 2 / (size + 1), bead = Math.min(19, R * gap * .42);
   for (let i = 0; i < size; i++) { const a = (i + 1) * gap; disc(540 + Math.sin(a) * R, cy - Math.cos(a) * R, bead, i < lit ? light : blend(deep, '#0e0704', .5)); }
   disc(540, cy - R, Math.min(22, R * gap - bead - 1), '#d2321f'); g.save(); g.beginPath(); g.arc(540, cy, 300, 0, 7); g.clip(); if (img.naturalWidth) { const s = 600 / Math.min(img.naturalWidth, img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s; g.drawImage(img, 540 - w / 2, cy - h / 2, w, h); } g.restore();
@@ -743,7 +750,8 @@ const level = box => ['--rx', '--ry', '--rx-n', '--ry-n'].forEach(k => box.style
 // ── Staying in step ──
 const refresh = () => { if (sync()) { if (audioRun?.counts) stopAudio(); noteFor = noteTimer ? noteFor : ''; } render(); };
 if (practiceUpdates) practiceUpdates.onmessage = e => { if (e.data?.erased) { erased = true; location.reload(); } else if (e.data?.voice) { if (e.data.voice === activePractice) { stopAudio(); loadVoice(); } } else if (e.data?.practiceId === activePractice) refresh(); else renderTiles(); };
-addEventListener('storage', e => { if (e.key === null || e.key === practiceStorageKey(activePractice)) refresh(); else if (Object.keys(PRACTICES).some(id => e.key === practiceStorageKey(id))) renderTiles(); });
+addEventListener('storage', e => { if (e.key === 'vratha_preferences') { try { preferences = JSON.parse(e.newValue) || {}; } catch (_) { return; } usePreferences(); renderMantra(); globalThis.showVoice?.(); return; } // chosen in another tab, so that this one does not write its older choices back
+  if (e.key === null || e.key === practiceStorageKey(activePractice)) refresh(); else if (Object.keys(PRACTICES).some(id => e.key === practiceStorageKey(id))) renderTiles(); });
 let shownDay = todayISO(); const newDay = () => { if (shownDay !== todayISO()) { shownDay = todayISO(); undos = []; if (audioRun?.counts) stopAudio(); saveNote().then(() => { noteFor = ''; render(); }); } };
 setInterval(newDay, 20000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNote(); else { newDay(); refresh(); if (inFocus || audioRun) keepAwake(); } });
@@ -763,7 +771,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=20' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=21' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {

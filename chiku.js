@@ -106,6 +106,7 @@ function draw(mood = 'calm') {
 // ── What it remembers ──
 let mem = {}; try { mem = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) {}
 mem.used ??= {}; mem.seen ??= {};
+addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; try { mem = JSON.parse(e.newValue) || {}; } catch (_) { return; } mem.used ??= {}; mem.seen ??= {}; fill(); describe(); update(); }); // chosen in another tab
 const mode = () => ['on', 'hidden'].includes(mem.mode) ? mem.mode : 'quiet'; // it takes a seat only after "Stay"
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
 const used = name => { mem.used[name] = (mem.used[name] || 0) + 1; keep(); };
