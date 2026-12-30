@@ -246,7 +246,7 @@ function renderNotices(d, started) {
   if (open.length) {
     const acts = [['I said them, let me fill them in', () => openDay(open[0]), 'Opens the first missed day. Type what you said.']];
     if (m.first && (!d || !dayRecorded(day(d)))) acts.push([`Pick up at day ${m.first} today`, () => pickUp(m.first), 'Moves the remaining days so today is next. Nothing is lost.']);
-    if (config.days + open.length <= 365) acts.push([`Add ${many(open.length, 'day')} at the end`, () => addAtEnd(open.length), 'Your vow ends a little later and keeps its full length.']);
+    if (validConfig({ ...config, days: config.days + open.length })) acts.push([`Add ${many(open.length, 'day')} at the end`, () => addAtEnd(open.length), 'Your vow ends a little later and keeps its full length.']);
     acts.push(['Begin again from day 1', () => openPlan('next'), 'Keeps this vow in the list and starts fresh.'], ['Leave it and carry on', () => changePlan(() => { state.missedSeen = addDays(todayISO(), -1); }), 'Leaves those days as they are. I stop asking.']);
     list.push(notice(open.length === 1 ? `Day ${open[0]} was not completed` : `${open.length} days were not completed`, 'It happens to everyone. How would you like to go on?', acts));
   } else if (over) list.push(notice(`Your ${many(config.days, 'day')} have ended`, `${t.done} of ${config.days} days complete, ${many(t.cycle, 'chant')} said.`, [['See the summary', finish, 'Every chant and day of this vow on one page.'], ['Begin another vow', () => openPlan('next'), 'Keeps the finished vow and starts at day one.']]));
@@ -763,7 +763,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=19' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=20' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {
