@@ -148,10 +148,11 @@ function drawMala() {
   const size = Math.min(config.chants, MALA), key = activePractice + size;
   if (key !== beadKey) {
     beadKey = key;
-    const R = 184, gap = size > 60 ? .1 : .15, step = size > 1 ? (Math.PI * 2 - gap * 2) / (size - 1) : 0, r = Math.min(10.5, step ? R * step * .44 : 10.5);
+    // The guru bead takes a place of its own, so every neighbour on the thread is the same distance apart. In a long mala it is smaller, to fit.
+    const R = 184, step = Math.PI * 2 / (size + 1), room = R * step, r = Math.min(10.5, room * .42), guru = Math.min(12, room - r - .6), trim = Math.max(.62, guru / 12);
     let s = `<circle class="thread" cx="200" cy="200" r="${R}"/>`;
-    for (let i = 0; i < size; i++) { const a = size > 1 ? gap + i * step : Math.PI; s += `<circle class="bead" cx="${(200 + Math.sin(a) * R).toFixed(1)}" cy="${(200 - Math.cos(a) * R).toFixed(1)}" r="${r.toFixed(1)}"/>`; }
-    $('malaArt').innerHTML = `<svg viewBox="-4 -4 408 408" aria-hidden="true"><defs><radialGradient id="beadOff" cx=".35" cy=".3" r=".8"><stop offset="0" class="b1"/><stop offset="1" class="b2"/></radialGradient><radialGradient id="beadOn" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fffdf2"/><stop offset=".45" class="b3"/><stop offset="1" class="b4"/></radialGradient><radialGradient id="beadGuru" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff9a86"/><stop offset=".45" stop-color="#cf2a1c"/><stop offset="1" stop-color="#6d0c10"/></radialGradient></defs>${s}<path class="tassel" d="M200 27v23M195.500 28l-4.500 21M204.500 28l4.500 21M192 28l-7 17M208 28l7 17"/><rect class="cap" x="191" y="24" width="18" height="6" rx="3"/><circle class="guru" cx="200" cy="15" r="12"/></svg><span class="face"></span><span class="halo"></span>`;
+    for (let i = 0; i < size; i++) { const a = (i + 1) * step; s += `<circle class="bead" cx="${(200 + Math.sin(a) * R).toFixed(2)}" cy="${(200 - Math.cos(a) * R).toFixed(2)}" r="${r.toFixed(1)}"/>`; }
+    $('malaArt').innerHTML = `<svg viewBox="-4 -4 408 408" aria-hidden="true"><defs><radialGradient id="beadOff" cx=".35" cy=".3" r=".8"><stop offset="0" class="b1"/><stop offset="1" class="b2"/></radialGradient><radialGradient id="beadOn" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fffdf2"/><stop offset=".45" class="b3"/><stop offset="1" class="b4"/></radialGradient><radialGradient id="beadGuru" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff9a86"/><stop offset=".45" stop-color="#cf2a1c"/><stop offset="1" stop-color="#6d0c10"/></radialGradient></defs>${s}<g transform="translate(200 16) scale(${trim.toFixed(3)}) translate(-200 -16)"><path class="tassel" d="M200 27v23M195.500 28l-4.500 21M204.500 28l4.500 21M192 28l-7 17M208 28l7 17"/><rect class="cap" x="191" y="24" width="18" height="6" rx="3"/></g><circle class="guru" cx="200" cy="16" r="${guru.toFixed(1)}"/></svg><span class="face"></span><span class="halo"></span>`;
     beads = [...$('malaArt').querySelectorAll('.bead')]; artKey = '';
   }
   const art = activePractice + (coverURL || '');
@@ -687,8 +688,9 @@ async function shareCard() {
   const bg = g.createRadialGradient(540, 430, 60, 540, 560, 900); bg.addColorStop(0, blend(deep, light, .84)); bg.addColorStop(1, blend(deep, '#0e0704', .4)); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   const disc = (x, y, r, fill) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = fill; g.fill(); }, d = todayIndex(), n = d ? dayTotal(day(d)) : 0;
   const size = Math.min(config.chants, MALA), lit = d && n < config.chants ? n % size : size, R = 372, cy = 450;
-  for (let i = 0; i < size; i++) { const a = .14 + i * (Math.PI * 2 - .28) / Math.max(1, size - 1); disc(540 + Math.sin(a) * R, cy - Math.cos(a) * R, Math.min(19, R * 2.7 / size), i < lit ? light : blend(deep, '#0e0704', .5)); }
-  disc(540, cy - R, 22, '#d2321f'); g.save(); g.beginPath(); g.arc(540, cy, 300, 0, 7); g.clip(); if (img.naturalWidth) { const s = 600 / Math.min(img.naturalWidth, img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s; g.drawImage(img, 540 - w / 2, cy - h / 2, w, h); } g.restore();
+  const gap = Math.PI * 2 / (size + 1), bead = Math.min(19, R * gap * .42);
+  for (let i = 0; i < size; i++) { const a = (i + 1) * gap; disc(540 + Math.sin(a) * R, cy - Math.cos(a) * R, bead, i < lit ? light : blend(deep, '#0e0704', .5)); }
+  disc(540, cy - R, Math.min(22, R * gap - bead - 1), '#d2321f'); g.save(); g.beginPath(); g.arc(540, cy, 300, 0, 7); g.clip(); if (img.naturalWidth) { const s = 600 / Math.min(img.naturalWidth, img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s; g.drawImage(img, 540 - w / 2, cy - h / 2, w, h); } g.restore();
   g.textAlign = 'center'; const line = (text, y, font, fill) => { g.font = font; g.fillStyle = fill; g.fillText(text, 540, y, 960); };
   line(name, 945, '92px Show, Georgia, serif', '#fff4e2'); line(d ? `Day ${d} of ${config.days}` : `${t.done} of ${config.days} days`, 1012, '600 44px UI, sans-serif', blend(light, '#ffffff', .6));
   [[t.done, 'days complete'], [t.streak, 'days in a row'], [t.total.toLocaleString(), 'chants in all']].forEach(([v, l], i) => { const x = 220 + i * 320; g.font = '92px Show, Georgia, serif'; g.fillStyle = light; g.fillText(v, x, 1160, 290); g.font = '34px UI, sans-serif'; g.fillStyle = '#fff4e2'; g.fillText(l, x, 1212); });
@@ -761,7 +763,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=17' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=19' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {
