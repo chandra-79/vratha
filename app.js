@@ -721,6 +721,10 @@ function toggleTheme() {
   try { localStorage.setItem('vratha_theme', m); } catch (_) {}
   document.cookie = `mode=${m}; Max-Age=31536000; Path=/; SameSite=Lax${location.hostname.endsWith('chandralanka.com') ? '; Domain=chandralanka.com; Secure' : ''}`;
 }
+// Chosen on another chandralanka.com page while this one stayed open: it follows when someone comes back to it.
+{ const shared = () => /(?:^|; )mode=(dark|light)/.exec(document.cookie)?.[1]; let known = shared();
+  const follow = () => { const c = shared(); if (document.hidden || c === known) return; known = c; if (c) { document.documentElement.dataset.theme = c; themeButton(); } };
+  addEventListener('pageshow', follow); document.addEventListener('visibilitychange', follow); }
 
 // ── Every button ──
 const ACTS = {
@@ -778,7 +782,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=23' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=24' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {
