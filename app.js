@@ -699,7 +699,13 @@ async function shareCard() {
   for (let i = 0; i < size; i++) { const a = (i + 1) * gap; disc(540 + Math.sin(a) * R, cy - Math.cos(a) * R, bead, i < lit ? light : blend(deep, '#0e0704', .5)); }
   disc(540, cy - R, Math.min(22, R * gap - bead - 1), '#d2321f'); g.save(); g.beginPath(); g.arc(540, cy, 300, 0, 7); g.clip(); if (img.naturalWidth) { const s = 600 / Math.min(img.naturalWidth, img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s; g.drawImage(img, 540 - w / 2, cy - h / 2, w, h); } g.restore();
   g.textAlign = 'center'; const line = (text, y, font, fill) => { g.font = font; g.fillStyle = fill; g.fillText(text, 540, y, 960); };
-  line(name, 945, '92px Show, Georgia, serif', '#fff4e2'); line(d ? `Day ${d} of ${config.days}` : `${t.done} of ${config.days} days`, 1012, '600 44px UI, sans-serif', blend(light, '#ffffff', .6));
+  
+  // A long name gets smaller letters, then a second line. Squeezed letters cannot be read.
+  let px = 92, rows = [name]; const fits = () => { g.font = `${px}px Show, Georgia, serif`; return rows.every(r => g.measureText(r).width <= 960); };
+  while (px > 56 && !fits()) px -= 4;
+  if (!fits()) { const w = name.split(/\s+/); let cut = 1, best = Infinity; for (let i = 1; i < w.length; i++) { const m = Math.max(g.measureText(w.slice(0, i).join(' ')).width, g.measureText(w.slice(i).join(' ')).width); if (m < best) { best = m; cut = i; } } if (w.length > 1) rows = [w.slice(0, cut).join(' '), w.slice(cut).join(' ')]; while (px > 30 && !fits()) px -= 2; }
+  rows.forEach((r, i) => line(r, rows.length > 1 ? 896 + i * 60 : 945, `${px}px Show, Georgia, serif`, '#fff4e2'));
+   line(d ? `Day ${d} of ${config.days}` : `${t.done} of ${config.days} days`, 1012, '600 44px UI, sans-serif', blend(light, '#ffffff', .6));
   [[t.done, 'days complete'], [t.streak, 'days in a row'], [t.total.toLocaleString(), 'chants in all']].forEach(([v, l], i) => { const x = 220 + i * 320; g.font = '92px Show, Georgia, serif'; g.fillStyle = light; g.fillText(v, x, 1160, 290); g.font = '34px UI, sans-serif'; g.fillStyle = '#fff4e2'; g.fillText(l, x, 1212); });
   line('vratha.chandralanka.com', 1300, '34px UI, sans-serif', blend(light, '#ffffff', .6));
   const blob = await new Promise(r => c.toBlob(r, 'image/png')), file = new File([blob], `vratha-${activePractice.startsWith('custom') ? 'my-practice' : activePractice}-${todayISO()}.png`, { type: 'image/png' });
@@ -772,7 +778,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=22' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=23' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {
