@@ -201,3 +201,5 @@ dialog{border-top:1px solid rgb(255 255 255/.16)} /* never a transform here: the
 input[type=range]{appearance:none;-webkit-appearance:none;background:none} input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:var(--line);box-shadow:var(--cut)} input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:var(--line);box-shadow:var(--cut)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-8px;border:0;border-radius:50%;background:radial-gradient(circle at 36% 28%,#ffeccd,#ffb14a 42%,#8a3a10);box-shadow:0 5px 9px rgb(0 0 0/.45)} input[type=range]::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:radial-gradient(circle at 36% 28%,#ffeccd,#ffb14a 42%,#8a3a10)}
 @media(max-width:560px){.foot{align-items:start}}
+/* a computer's own high-contrast colours take every background away: the days, the week and what is chosen keep theirs */
+@media (forced-colors:active){.day,.week i{forced-color-adjust:none} #vows [aria-pressed=true],.temple[aria-pressed=true]{outline:3px solid Highlight;outline-offset:2px} #when{position:relative;z-index:1}}
