@@ -31,6 +31,7 @@ const G = 'ganapatiVratha_v2', R = 'vratha_practice_rama_v1';
   let s = await st(p); ok('shortened to 4', s.config.days === 4 && !s.d5 && /4 days, ended/.test(await txt(p, '#when')), s.config); ok('nothing said is lost', s.archives.length === 1 && /^126/.test(await txt(p, '#sums dd')), await txt(p, '#sums dd'));
   await p.click('#toast button'); await wait(p); s = await st(p); ok('and can be undone', s.config.days === 108 && !s.archives?.length);
   await change(p, { Days: 4 }); await p.click('#askRow button:nth-child(1)'); await wait(p); s = await st(p); ok('or a new 4-day vow from today', s.config.days === 4 && s.d1.date === iso() && s.archives[0].config.days === 108 && (await txt(p, '#when')).startsWith('Day 1 of 4'));
+  ok('the last seven days still show the vow before', await p.$$eval('#week b', x => x.filter(b => +b.textContent > 0).length) >= 5, await txt(p, '#week'));
   // First day, longer, larger goal
   p = await open({ [G]: vow(-2, 2) }); await change(p, { Start: iso(-4) }); s = await st(p); ok('first day moves', s.d1.date === iso(-4) && s.d20.date === iso(15)); await change(p, { Start: iso(1) }); ok('not past today with chants on it', /Day 1 already/.test(await txt(p, '#planError'))); await p.click('#planDialog [data-act=close]');
   await change(p, { Days: 30 }); s = await st(p); ok('longer', s.config.days === 30 && s.d30.date === iso(25)); await change(p, { Chants: 108 }); s = await st(p); ok('raising the goal keeps finished days', /2 complete/.test(await txt(p, '#journeySummary')) && s.d1.done, await txt(p, '#journeySummary'));

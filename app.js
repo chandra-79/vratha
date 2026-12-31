@@ -227,7 +227,9 @@ function renderProgress() {
   const whole = config.chants * config.days, part = Math.min(whole, t.cycle);
   setText('vowPart', `This vow: ${t.cycle.toLocaleString()} of ${many(whole, 'chant')}`); setText('vowLeft', part < whole ? `${(whole - part).toLocaleString()} to go` : 'All said');
   $('vowFill').style.width = part / whole * 100 + '%';
-  const base = dayNumber(todayISO()), said = []; const by = {}; for (let d = 1; d <= config.days; d++) if (day(d)?.date) by[day(d).date] = dayTotal(day(d));
+  const base = dayNumber(todayISO()), said = [], by = {};
+  // The days of earlier rounds count too, as they do in the sums above.
+  for (const x of [...Array.from({ length: config.days }, (_, i) => day(i + 1)), ...(state.archives || []).flatMap(a => Object.values(a.days))]) if (x?.date) by[x.date] = (by[x.date] || 0) + dayTotal(x);
   $('week').replaceChildren(...Array.from({ length: 7 }, (_, i) => { const iso = dayISO(base - 6 + i), n = by[iso] || 0, g = el('span'), bar = el('i'), name = new Date(iso + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' }); bar.style.setProperty('--h', Math.min(100, n / config.chants * 100) + '%'); g.append(el('b', n), bar, name); said.push(`${name} ${n}`); return g; }));
   $('week').setAttribute('aria-label', 'Chants in the last seven days: ' + said.join(', '));
 }
@@ -782,7 +784,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=28' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=29' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {
