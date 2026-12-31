@@ -68,6 +68,9 @@ const G = 'ganapatiVratha_v2', R = 'vratha_practice_rama_v1';
   // Two vows of the same shape begun on one day
   const twice = vow(0, 2); twice.archives = [1, 2].map(n => ({ id: String(n), endedAt: iso(0) + 'T0' + n + ':00:00.000Z', config: twice.config, days: Object.fromEntries(Array.from({ length: twice.config.days }, (_, i) => ['d' + (i + 1), twice['d' + (i + 1)]])) }));
   z = await open({ [G]: twice }); const sumBefore = await txt(z, '#sums dd'), c4 = await code(z); await paste(z, c4); await z.click('#askRow .main'); await wait(z); ok('vows begun on one day all stay', (await st(z)).archives.length === 2 && await txt(z, '#sums dd') === sumBefore, [sumBefore, await txt(z, '#sums dd')]);
+  // A day finished on the other device stays finished, even when this one has since asked for a temple visit too
+  const strict = vow(-3, 1, 3, 20, { updatedAt: 9e12 }); strict.config.templeRequired = true; strict.d1.temple = true; const easy = vow(-3, 3), c5 = await code(await open({ [G]: easy }));
+  z = await open({ [G]: strict }); await paste(z, c5); await z.click('#askRow .main'); await wait(z); ok('a day finished elsewhere stays finished', await z.evaluate(() => [1, 2, 3, 4].map(d => dayStatus(d)).join()) === 'complete,complete,complete,future', await z.evaluate(() => [1, 2, 3, 4].map(d => dayStatus(d))));
   // Your own mantra, by code
   z = await open(); await z.click('#chooserButton'); await z.click('[data-act=custom]'); await z.fill('#customName', 'Sai'); await z.fill('#customText', 'Om Sai Ram'); await z.click('#customSubmit'); await z.waitForSelector('#planDialog[open]'); await z.click('#planSubmit'); await wait(z); await z.click('#mala'); const c2 = await code(z); z = await open(); await paste(z, c2); ok('your own mantra by code', await txt(z, '#practiceName') === 'Sai' && await txt(z, '#count') === '1');
   // The largest vow still fits

@@ -603,14 +603,14 @@ async function bringIn(data) {
 function combine(mine, theirs) {
   const daysOf = s => { const c = getPracticeConfig(s), out = {}; for (let d = 1; d <= c.days; d++) out['d' + d] = s['d' + d] ?? { marks: NO_MARKS(c.chants), temple: false, date: '' }; return out; };
   const key = (days, c) => [days.d1?.date, c.chants, c.days].join(), said = days => Object.values(days).some(dayRecorded);
-  const both = (a, b, c) => { const out = structuredClone(a); for (const k of Object.keys(out)) { const x = out[k], y = b[k]; if (!y) continue; const done = dayIsComplete(x, c) || dayIsComplete(y, c); if (dayTotal(y) > dayTotal(x)) setDayTotal(x, dayTotal(y), c.chants); x.temple ||= y.temple; if (done && !dayIsComplete(x, c)) x.done = true; if (y.note && !x.note?.includes(y.note)) x.note = (x.note ? x.note + '\n' + y.note : y.note).slice(0, 2000); } return out; };
+  const both = (a, b, c, theirs) => { const out = structuredClone(a); for (const k of Object.keys(out)) { const x = out[k], y = b[k]; if (!y) continue; const done = dayIsComplete(x, c) || dayIsComplete(y, theirs); if (dayTotal(y) > dayTotal(x)) setDayTotal(x, dayTotal(y), c.chants); x.temple ||= y.temple; if (done && !dayIsComplete(x, c)) x.done = true; if (y.note && !x.note?.includes(y.note)) x.note = (x.note ? x.note + '\n' + y.note : y.note).slice(0, 2000); } return out; };
   const [top, low] = (theirs.updatedAt || 0) > (mine.updatedAt || 0) && said(daysOf(theirs)) || !said(daysOf(mine)) ? [theirs, mine] : [mine, theirs];
   const out = structuredClone(top), c = getPracticeConfig(top), here = daysOf(top), k = key(here, c);
   const filed = s => (s.archives || []).map(a => ({ id: a.id || String(Date.parse(a.endedAt)), endedAt: a.endedAt, config: pastConfig(a), days: structuredClone(a.days) }));
   // Two vows begun on one day are both kept: each vow of one record meets at most one of the other.
   const past = filed(top), rest = filed(low), met = new Set(); let hereMet = false;
-  const meet = (a, same) => { const x = past.find(b => !met.has(b) && key(b.days, b.config) === key(a.days, a.config) && same(b)); if (x) { x.days = both(x.days, a.days, x.config); met.add(x); } return Boolean(x); };
-  const join = a => { if (hereMet || key(a.days, a.config) !== k) return false; Object.assign(out, both(here, a.days, c)); return hereMet = true; };
+  const meet = (a, same) => { const x = past.find(b => !met.has(b) && key(b.days, b.config) === key(a.days, a.config) && same(b)); if (x) { x.days = both(x.days, a.days, x.config, a.config); met.add(x); } return Boolean(x); };
+  const join = a => { if (hereMet || key(a.days, a.config) !== k) return false; Object.assign(out, both(here, a.days, c, a.config)); return hereMet = true; };
   const apart = rest.filter(a => !meet(a, b => b.id === a.id));
   if (said(daysOf(low))) { const a = { id: 'v' + Date.now(), endedAt: new Date().toISOString(), config: { ...getPracticeConfig(low) }, days: structuredClone(daysOf(low)) }; if (!join(a)) apart.push(a); }
   for (const a of apart) if (!meet(a, () => true) && !join(a)) { past.push(a); met.add(a); }
@@ -793,7 +793,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=32' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=33' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {
