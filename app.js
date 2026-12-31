@@ -504,7 +504,7 @@ $('script').addEventListener('change', e => { preferences.script = e.target.valu
 $('readingSize').addEventListener('input', e => setReading(e.target.value));
 function renderMantra() {
   const p = PRACTICES[activePractice], s = script(), box = $('mantra'), roman = $('mantraRoman'), gan = activePractice === 'ganapati';
-  if (p.custom) { box.textContent = p.en.length > 260 ? p.en.slice(0, 240).trimEnd() + ' …' : p.en; box.lang = ''; box.dir = 'auto'; roman.textContent = ''; return; }
+  if (p.custom) { box.textContent = p.en.length > 260 ? p.en.slice(0, 240).replace(/[\ud800-\udbff]$/, '').trimEnd() + ' …' : p.en; box.lang = ''; box.dir = 'auto'; roman.textContent = ''; return; }
   box.dir = 'ltr'; const text = gan ? MANTRAS.ganapati[s][2][1] : s === 'en' ? p.en : MANTRAS[activePractice][s][0][1];
   box.textContent = whole(text); box.lang = LANG[s] || s; roman.textContent = gan ? 'The closing mantra. Read opens all three prayers.' : s === 'en' || s === 'la' ? '' : p.en;
 }
@@ -793,7 +793,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=34' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=35' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {
