@@ -16,6 +16,10 @@ const G = 'ganapatiVratha_v2', R = 'vratha_practice_rama_v1';
   ok('no 108 anywhere on the page', !/108/.test(await p.evaluate(() => document.querySelector('main').innerText)));
   await p.click('#chooserButton'); ok('the list agrees', /0 of 4 days/.test(await txt(p, '#gallery [aria-current]'))); await p.keyboard.press('Escape'); await p.reload(); ok('still 4 after reload', (await txt(p, '#when')).startsWith('Day 1 of 4,'));
 
+  // A vow of one single day
+  const one = await open({}, '?practice=rama'); await one.click('[data-act=begin]'); await one.fill('#planDays', '1'); await one.fill('#planChants', '1'); ok('one chant in one day', /^1 chant in 1 day/.test(await txt(one, '#planSum')));
+  await one.click('#planSubmit'); await wait(one); ok('one day reads as one', await txt(one, '#journeyTitle') === 'Your day'); await one.click('#mala'); await wait(one); ok('and is kept', /^Your day with Rama, kept/.test(await txt(one, '#finishLine')));
+
   // Every other practice, as tiles below the totals
   const names = p => p.$$eval('#tiles b', x => x.map(y => y.textContent)); ok('all the others are tiles', (await names(p)).length === 12 && !(await names(p)).includes('Rama') && await p.evaluate(() => !!(document.querySelector('#progressTitle').compareDocumentPosition(document.querySelector('#tiles')) & 4)), await names(p));
   await p.click('#tiles button:has-text("Shiva")'); await wait(p); ok('a tile opens its practice at the top', await txt(p, '#practiceName') === 'Shiva' && await p.evaluate(() => scrollY) === 0 && !(await names(p)).includes('Shiva') && /0 of 4 days/.test(await txt(p, '#tiles button:has-text("Rama") small')));

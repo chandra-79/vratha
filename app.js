@@ -173,7 +173,7 @@ function render() {
   setText('practiceName', p.name);
   setText('count', n.toLocaleString());
   setText('goal', n > config.chants ? `today, ${n - config.chants} more than your goal of ${config.chants}` : `of ${config.chants}`);
-  setText('when', d ? `Day ${d} of ${config.days}, ${fmtDate(todayISO())}` : started ? (first > todayISO() ? `Begins ${fmtDate(first, true)}` : `${config.days} days, ended`) : 'Not begun yet');
+  setText('when', d ? `Day ${d} of ${config.days}, ${fmtDate(todayISO())}` : started ? (first > todayISO() ? `Begins ${fmtDate(first, true)}` : `${many(config.days, 'day')}, ended`) : 'Not begun yet');
   const rounds = Math.ceil(config.chants / MALA), waiting = x && n >= config.chants && config.templeRequired && !x.temple;
   setText('hint', !started ? 'Say the mantra once, then tap the beads. Your first tap begins today.' : !d ? '' : waiting ? 'All said. Record your temple visit to complete the day.' : n >= config.chants ? 'Today is complete. You can keep going if you wish.' : config.chants > MALA ? `Mala ${Math.floor(n / MALA) + 1} of ${rounds}, bead ${n % MALA} of ${MALA}` : n ? '' : 'Say it once, tap once.');
   $('mala').disabled = started && !d;
@@ -207,7 +207,7 @@ function renderDays(today) {
     b.setAttribute('aria-label', `Day ${d}, ${x?.date ? fmtDate(x.date) + ', ' : ''}${{ complete: 'complete', partial: 'started', missed: 'missed', future: d === today ? 'today' : 'to come' }[s]}, ${many(n, 'chant')}${x?.temple ? ', temple visited' : ''}`);
     if (d === today) b.setAttribute('aria-current', 'date'); else b.removeAttribute('aria-current');
   }
-  setText('journeyTitle', `Your ${many(config.days, 'day')}`);
+  setText('journeyTitle', config.days === 1 ? 'Your day' : `Your ${config.days} days`);
   setText('journeySummary', `${done} complete${temples ? `, ${many(temples, 'temple visit')}` : ''}. Tap a day to correct it.`);
 }
 function tallies() {
@@ -251,7 +251,7 @@ function renderNotices(d, started) {
     if (validConfig({ ...config, days: config.days + open.length })) acts.push([`Add ${many(open.length, 'day')} at the end`, () => addAtEnd(open.length), 'Your vow ends a little later and keeps its full length.']);
     acts.push(['Begin again from day 1', () => openPlan('next'), 'Keeps this vow in the list and starts fresh.'], ['Leave it and carry on', () => changePlan(() => { state.missedSeen = addDays(todayISO(), -1); }), 'Leaves those days as they are. I stop asking.']);
     list.push(notice(open.length === 1 ? `Day ${open[0]} was not completed` : `${open.length} days were not completed`, 'It happens to everyone. How would you like to go on?', acts));
-  } else if (over) list.push(notice(`Your ${many(config.days, 'day')} have ended`, `${t.done} of ${config.days} days complete, ${many(t.cycle, 'chant')} said.`, [['See the summary', finish, 'Every chant and day of this vow on one page.'], ['Begin another vow', () => openPlan('next'), 'Keeps the finished vow and starts at day one.']]));
+  } else if (over) list.push(notice(config.days === 1 ? 'Your day has ended' : `Your ${config.days} days have ended`, `${t.done} of ${many(config.days, 'day')} complete, ${many(t.cycle, 'chant')} said.`, [['See the summary', finish, 'Every chant and day of this vow on one page.'], ['Begin another vow', () => openPlan('next'), 'Keeps the finished vow and starts at day one.']]));
   const asked = [state.lastBackup?.slice(0, 10), state.backupLater].filter(Boolean).sort().at(-1);
   if (!saveFailed && t.done >= 3 && (!asked || dayNumber(todayISO()) - dayNumber(asked) >= 21)) list.push(notice('Keep a copy of your progress', 'It lives only in this browser. A copy takes a second and can be brought back on any phone.', [['Save a copy', () => act('backup-all'), 'Every practice in one file. It takes a second.'], ['Not now', () => changePlan(() => { state.backupLater = todayISO(); }), 'I ask again in three weeks.']]));
   $('notices').replaceChildren(...list);
@@ -319,7 +319,7 @@ function planEnd(start, n) {
 }
 function planSum() {
   const c = +$('planChants').value, n = +$('planDays').value, s = $('planStart').value, ok = validConfig({ chants: c, days: n, templeRequired: true });
-  $('planSum').textContent = ok ? `${(c * n).toLocaleString()} chants in ${many(n, 'day')}${validISODate(s) ? `, ending ${fmtDate(planEnd(s, n), true)}` : ''}.` : planLimit(c, n);
+  $('planSum').textContent = ok ? `${many(c * n, 'chant')} in ${many(n, 'day')}${validISODate(s) ? `, ending ${fmtDate(planEnd(s, n), true)}` : ''}.` : planLimit(c, n);
   document.querySelectorAll('#vows button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.plan === n + 'x' + c)));
 }
 $('planForm').addEventListener('input', planSum);
@@ -409,7 +409,7 @@ function bless(d) {
 function finish() {
   const t = tallies(), all = t.done === config.days; stopAudio(); setFocus(false);
   $('finishArt').replaceChildren(el('img', null, { src: artURL(), alt: '' }));
-  $('finishTitle').textContent = all ? 'Your vow is complete' : 'Your vow has ended'; $('finishLine').textContent = all ? `Every one of your ${many(config.days, 'day')} with ${PRACTICES[activePractice].name}, kept.` : `${t.done} of ${config.days} days complete with ${PRACTICES[activePractice].name}. Every chant still counts.`;
+  $('finishTitle').textContent = all ? 'Your vow is complete' : 'Your vow has ended'; $('finishLine').textContent = all ? `${config.days === 1 ? 'Your day' : `Every one of your ${config.days} days`} with ${PRACTICES[activePractice].name}, kept.` : `${t.done} of ${many(config.days, 'day')} complete with ${PRACTICES[activePractice].name}. Every chant still counts.`;
   sums($('finishSums'), [['Chants', t.cycle], ['Days complete', t.done], ['Longest run', t.best], ['Temple visits', t.temples]]); openDialog('finishDialog');
 }
 
@@ -531,7 +531,7 @@ function practiceCard(id, cut, pick) {
   const p = PRACTICES[id], st = id === activePractice ? state : readState(id), c = getPracticeConfig(st); let done = 0, any = false;
   for (let d = 1; d <= c.days; d++) { if (dayIsComplete(st['d' + d], c)) done++; any ||= Boolean(st['d' + d]?.date); }
   const b = el('button', null, { type: 'button', onclick: () => pick(id) }), disc = el('span', null, { className: 'disc' }), size = cut === 'small' ? {} : { width: 880, height: 880, loading: 'lazy' };
-  disc.append(el('img', null, { ...size, src: painting(id, cut), alt: '' })); b.append(disc, el('b', p.name), el('small', any ? `${done} of ${c.days} days` : 'Not begun'));
+  disc.append(el('img', null, { ...size, src: painting(id, cut), alt: '' })); b.append(disc, el('b', p.name), el('small', any ? `${done} of ${many(c.days, 'day')}` : 'Not begun'));
   if (p.custom) mediaStore(id).then(m => { if (m?.cover) { const u = URL.createObjectURL(m.cover.blob); disc.replaceChildren(el('img', null, { src: u, alt: '', onload: () => URL.revokeObjectURL(u) })); } }).catch(() => {});
   return b;
 }
@@ -711,8 +711,8 @@ async function shareCard() {
   while (px > 56 && !fits()) px -= 4;
   if (!fits()) { const w = name.split(/\s+/); let cut = 1, best = Infinity; for (let i = 1; i < w.length; i++) { const m = Math.max(g.measureText(w.slice(0, i).join(' ')).width, g.measureText(w.slice(i).join(' ')).width); if (m < best) { best = m; cut = i; } } if (w.length > 1) rows = [w.slice(0, cut).join(' '), w.slice(cut).join(' ')]; while (px > 30 && !fits()) px -= 2; }
   rows.forEach((r, i) => line(r, rows.length > 1 ? 896 + i * 60 : 945, `${px}px Show, Georgia, serif`, '#fff4e2'));
-   line(d ? `Day ${d} of ${config.days}` : `${t.done} of ${config.days} days`, 1012, '600 44px UI, sans-serif', blend(light, '#ffffff', .6));
-  [[t.done, 'days complete'], [t.streak, 'days in a row'], [t.total.toLocaleString(), 'chants in all']].forEach(([v, l], i) => { const x = 220 + i * 320; g.font = '92px Show, Georgia, serif'; g.fillStyle = light; g.fillText(v, x, 1160, 290); g.font = '34px UI, sans-serif'; g.fillStyle = '#fff4e2'; g.fillText(l, x, 1212); });
+   line(d ? `Day ${d} of ${config.days}` : `${t.done} of ${many(config.days, 'day')}`, 1012, '600 44px UI, sans-serif', blend(light, '#ffffff', .6));
+  [[t.done, t.done === 1 ? 'day complete' : 'days complete'], [t.streak, t.streak === 1 ? 'day in a row' : 'days in a row'], [t.total.toLocaleString(), t.total === 1 ? 'chant in all' : 'chants in all']].forEach(([v, l], i) => { const x = 220 + i * 320; g.font = '92px Show, Georgia, serif'; g.fillStyle = light; g.fillText(v, x, 1160, 290); g.font = '34px UI, sans-serif'; g.fillStyle = '#fff4e2'; g.fillText(l, x, 1212); });
   line('vratha.chandralanka.com', 1300, '34px UI, sans-serif', blend(light, '#ffffff', .6));
   const blob = await new Promise(r => c.toBlob(r, 'image/png')), file = new File([blob], `vratha-${activePractice.startsWith('custom') ? 'my-practice' : activePractice}-${todayISO()}.png`, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -788,7 +788,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=30' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=31' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {
