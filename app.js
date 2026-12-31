@@ -312,10 +312,11 @@ function openPlan(mode) {
   planSum(); openDialog('planDialog');
 }
 const planLimit = (c, n) => !Number.isInteger(n) || n < 1 || n > 365 ? 'Choose 1 to 365 days.' : !Number.isInteger(c) || c < 1 || c > 10008 ? 'Choose 1 to 10,008 chants a day.' : `That is more than one vow can hold. With ${c.toLocaleString()} a day, choose up to ${Math.floor(MOST / c)} days.`;
-// Days that were moved keep their own dates, so the end is read from them where they exist.
+// Days that were moved keep their own dates, so the end is read from them where they exist. One moved past the last day has its date for itself.
+const lastDate = n => { let last = ''; for (let d = 1; d <= n; d++) if (day(d)?.date > last) last = day(d).date; return last; };
 function planEnd(start, n) {
   if (planMode !== 'change') return addDays(start, n - 1);
-  const by = dayNumber(start) - dayNumber(day(1).date), last = Math.min(n, config.days); return addDays(day(last).date, by + n - last);
+  const by = dayNumber(start) - dayNumber(day(1).date), last = Math.min(n, config.days); return addDays(lastDate(last), by + n - last);
 }
 function planSum() {
   const c = +$('planChants').value, n = +$('planDays').value, s = $('planStart').value, ok = validConfig({ chants: c, days: n, templeRequired: true });
@@ -355,7 +356,7 @@ async function reshape(next, start, fail) {
     if (over.length) { const from = beyond[0], days = {}; let n = 0; for (let d = from; d <= config.days; d++) { if (d > beyond.at(-1)) break; days['d' + ++n] = structuredClone(day(d)); } state.archives = [...(state.archives || []), { id: String(Date.now()), endedAt: new Date().toISOString(), config: { ...config, days: n }, days }]; }
     for (let d = next.days + 1; d <= config.days; d++) delete state['d' + d];
     for (let d = 1; d <= next.days; d++) {
-      const x = day(d); if (!x) { state['d' + d] = { marks: NO_MARKS(next.chants), temple: false, date: addDays(day(d - 1).date, 1) }; continue; }
+      const x = day(d); if (!x) { state['d' + d] = { marks: NO_MARKS(next.chants), temple: false, date: addDays(lastDate(d - 1), 1) }; continue; }
       const kept = dayIsComplete(x, config) && x.date < todayISO(); setDayTotal(x, dayTotal(x), next.chants); if (kept && !dayIsComplete(x, next)) x.done = true;
       if (x.date) x.date = addDays(x.date, by);
     }
@@ -604,13 +605,17 @@ function combine(mine, theirs) {
   const key = (days, c) => [days.d1?.date, c.chants, c.days].join(), said = days => Object.values(days).some(dayRecorded);
   const both = (a, b, c) => { const out = structuredClone(a); for (const k of Object.keys(out)) { const x = out[k], y = b[k]; if (!y) continue; const done = dayIsComplete(x, c) || dayIsComplete(y, c); if (dayTotal(y) > dayTotal(x)) setDayTotal(x, dayTotal(y), c.chants); x.temple ||= y.temple; if (done && !dayIsComplete(x, c)) x.done = true; if (y.note && !x.note?.includes(y.note)) x.note = (x.note ? x.note + '\n' + y.note : y.note).slice(0, 2000); } return out; };
   const [top, low] = (theirs.updatedAt || 0) > (mine.updatedAt || 0) && said(daysOf(theirs)) || !said(daysOf(mine)) ? [theirs, mine] : [mine, theirs];
-  const out = structuredClone(top), c = getPracticeConfig(top), here = daysOf(top), past = new Map();
-  const file = (days, cfg, id, endedAt) => { const k = key(days, cfg), old = past.get(k); past.set(k, old ? { ...old, days: both(old.days, days, cfg) } : { id, endedAt, config: cfg, days: structuredClone(days) }); };
-  for (const s of [mine, theirs]) for (const a of s.archives || []) file(a.days, pastConfig(a), a.id || String(Date.parse(a.endedAt)), a.endedAt);
-  if (said(daysOf(low))) file(daysOf(low), { ...getPracticeConfig(low) }, 'v' + Date.now(), new Date().toISOString());
-  const k = key(here, c), same = past.get(k); if (same) { Object.assign(out, both(here, same.days, c)); past.delete(k); }
+  const out = structuredClone(top), c = getPracticeConfig(top), here = daysOf(top), k = key(here, c);
+  const filed = s => (s.archives || []).map(a => ({ id: a.id || String(Date.parse(a.endedAt)), endedAt: a.endedAt, config: pastConfig(a), days: structuredClone(a.days) }));
+  // Two vows begun on one day are both kept: each vow of one record meets at most one of the other.
+  const past = filed(top), rest = filed(low), met = new Set(); let hereMet = false;
+  const meet = (a, same) => { const x = past.find(b => !met.has(b) && key(b.days, b.config) === key(a.days, a.config) && same(b)); if (x) { x.days = both(x.days, a.days, x.config); met.add(x); } return Boolean(x); };
+  const join = a => { if (hereMet || key(a.days, a.config) !== k) return false; Object.assign(out, both(here, a.days, c)); return hereMet = true; };
+  const apart = rest.filter(a => !meet(a, b => b.id === a.id));
+  if (said(daysOf(low))) { const a = { id: 'v' + Date.now(), endedAt: new Date().toISOString(), config: { ...getPracticeConfig(low) }, days: structuredClone(daysOf(low)) }; if (!join(a)) apart.push(a); }
+  for (const a of apart) if (!meet(a, () => true) && !join(a)) { past.push(a); met.add(a); }
   if (hasDays(top)) out.config = { ...c };
-  out.archives = [...past.values()]; const taken = new Set(); for (const a of out.archives) { while (taken.has(a.id)) a.id += '+'; taken.add(a.id); }
+  out.archives = past.sort((a, b) => Date.parse(a.endedAt) - Date.parse(b.endedAt)); const taken = new Set(); for (const a of out.archives) { while (taken.has(a.id)) a.id += '+'; taken.add(a.id); }
   if (mine.lastBackup) out.lastBackup = mine.lastBackup; return out;
 }
 // ── The same copy as text, for moving between browsers without a file. It is squeezed, never sent anywhere.
@@ -788,7 +793,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=31' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=32' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {
