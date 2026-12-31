@@ -240,8 +240,11 @@ function lead(selector, opener) {
 }
 const stem = w => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '').replace(/(ing|ed|es|s)$/u, m => w.length - m.length > 2 ? '' : m);
 const FILLER = new Set('a an the i my me it to of in on is do does how can what where want make get put with for and please this that be am was you would like'.split(' '));
+// The known word that a misspelled one stands for: one letter too many, missing, swapped or wrong, two in a long word.
+function meant(w, known) { const most = w.length > 7 ? 2 : w.length > 3 ? 1 : 0; let best = w, least = most + 1; for (const k of known) { if (k.length < 4 || k[0] !== w[0] || Math.abs(k.length - w.length) > most) continue; let before = [], last = Array.from({ length: k.length + 1 }, (_, i) => i); for (let i = 1; i <= w.length; i++) { const now = [i]; for (let j = 1; j <= k.length; j++) now[j] = Math.min(last[j] + 1, now[j - 1] + 1, last[j - 1] + (w[i - 1] === k[j - 1] ? 0 : 1), i > 1 && j > 1 && w[i - 1] === k[j - 2] && w[i - 2] === k[j - 1] ? before[j - 2] + 1 : 9); [before, last] = [last, now]; } if (last[k.length] < least) [best, least] = [k, last[k.length]]; } return best; }
 function find(text) {
   const asked = text.split(/\s+/).filter(w => w && !FILLER.has(w.toLowerCase())).map(stem).filter(Boolean); if (!asked.length) return [];
+  const known = PLACES.flatMap(p => `${p[0]} ${p[1]}`.split(' ').map(stem)); asked.forEach((w, i) => { if (!known.some(x => x === w || (w.length > 2 && x.startsWith(w)) || (x.length > 3 && w.startsWith(x)))) asked[i] = meant(w, known); });
   return PLACES.map(p => { const name = p[0].split(' ').map(stem), words = p[1].split(' ').map(stem); let s = 0; for (const w of asked) s += name.includes(w) ? 3 : words.includes(w) ? 2 : w.length > 2 && [...words, ...name].some(x => x.startsWith(w) || (x.length > 3 && w.startsWith(x))) ? 1 : 0; return [s, p]; }).filter(x => x[0]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]);
 }
 function speak(text, m) { $('panelLine').textContent = text; wear(face, m); }
