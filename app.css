@@ -64,6 +64,9 @@ button svg{width:21px;height:21px;flex:none}
 
 .mantra{font:400 clamp(22px,5.6vw,31px)/1.5 Show,serif;white-space:pre-line;margin-top:6px} .mantra-la{white-space:pre-line;color:color-mix(in srgb,var(--light) 28%,#fff)}
 .mantra:empty,.mantra-la:empty{display:none}
+/* Until the first days are drawn, the words to come keep their room, so no button moves away from under a finger. */
+main:has(#days:empty) :is(.when,.hint,.mantra-la){display:block;min-height:26px} main:has(#days:empty) .mantra{display:block;min-height:66px} main:has(#days:empty) #stageAsk{display:block;min-height:46px}
+@media(max-width:559px){main:has(#days:empty) .hint{min-height:51px} main:has(#days:empty) #stageAsk{min-height:98px}}
 .acts{justify-content:center;margin-top:10px} .acts button{display:inline-flex;align-items:center;gap:7px;padding:8px 15px 8px 12px}
 @media(max-width:559px){.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:8px;width:100%;max-width:400px}.stage .acts button{flex-direction:column;gap:3px;padding:9px 4px;border-radius:16px;font-size:15px;justify-content:center}}
 #stageAsk{justify-content:center}
