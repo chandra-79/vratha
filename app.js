@@ -372,15 +372,17 @@ function archive() {
 }
 
 // ── One day ──
-let editing = null;
+let editing = null, editedIn = '';
 function openDay(d) {
-  if (!day(d) || isFuture(d)) return; const x = day(d); editing = d;
+  if (!day(d) || isFuture(d)) return; const x = day(d); editing = d; editedIn = activePractice;
   $('dayTitle').textContent = `Day ${d}`; $('dayWhen').textContent = fmtDate(x.date, true); $('dayChants').value = dayTotal(x); $('dayFill').textContent = `All ${config.chants}`;
   $('dayTemple').checked = x.temple; $('dayNote').value = x.note || ''; $('dayDate').value = x.date; openDialog('dayDialog');
 }
 $('dayForm').addEventListener('submit', async e => {
   e.preventDefault(); const d = editing, n = +$('dayChants').value, temple = $('dayTemple').checked, note = $('dayNote').value, date = $('dayDate').value, move = $('dayShift').checked;
   if (!Number.isInteger(n) || n < 0) return;
+  // The practice was changed, or the vow erased in another tab, while this was open: it would be saved in the wrong place.
+  if (editedIn !== activePractice || !day(d)) { $('dayDialog').close(); render(); toast('Something changed meanwhile, so nothing was saved. Open the day again.', 6000); return; }
   if (!validISODate(date)) { toast('Choose a date for this day.'); return; }
   stopAudio(); const was = day(d).date;
   if (date !== was) {
