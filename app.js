@@ -418,10 +418,10 @@ let wakeLock = null, inFocus = false;
 async function setFocus(on) {
   if (on === inFocus) return; inFocus = on; document.body.classList.toggle('focus', on); $('leaveFocus').hidden = !on;
   tell('focus');
-  if (on) { scrollTo(0, 0); $('mala').focus({ preventScroll: true }); keepAwake(); } else { if (!audioRun) letSleep(); $('focus').focus({ preventScroll: true }); }
+  if (on) { scrollTo(0, 0); $('mala').focus({ preventScroll: true }); keepAwake(); } else { if (!sounding()) letSleep(); $('focus').focus({ preventScroll: true }); }
 }
 // One hold on the screen at a time, so that letting go of it always lets the screen sleep.
-async function keepAwake() { if (wakeLock && !wakeLock.released) return; try { const w = await navigator.wakeLock?.request('screen'); if ((inFocus || audioRun) && (!wakeLock || wakeLock.released)) wakeLock = w; else w?.release().catch(() => {}); } catch (_) {} }
+async function keepAwake() { if (wakeLock && !wakeLock.released) return; try { const w = await navigator.wakeLock?.request('screen'); if ((inFocus || sounding()) && (!wakeLock || wakeLock.released)) wakeLock = w; else w?.release().catch(() => {}); } catch (_) {} }
 function letSleep() { wakeLock?.release().catch(() => {}); wakeLock = null; }
 $('mala').addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }); // a key held down is one chant
 document.addEventListener('keydown', e => {
@@ -438,18 +438,20 @@ const player = $('player'); let audioReady = true, audioRun = null, gapTimer = n
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('vratha-playback') : null; if (channel) channel.onmessage = () => stopAudio();
 function chosenRecording() { const p = PRACTICES[activePractice]; if (voiceNow && (usesVoice() || (p.custom && !customAudioURL))) return voiceNow.url; return p.custom ? customAudioURL : preferences.version === '2' && p.audio2 ? p.audio2 : p.audio; }
 function setRecording() { stopAudio(); if (rescued) URL.revokeObjectURL(rescued); rescued = null; const src = chosenRecording(); if (src) player.src = src; else player.removeAttribute('src'); }
+// Held means something outside stopped the sound: a phone call, headphones pulled out, another app.
+const sounding = () => Boolean(audioRun) && !audioRun.held;
 function renderAudio() {
-  const on = Boolean(audioRun); $('listen').lastElementChild.textContent = on ? 'Pause' : 'Listen'; $('listen').querySelector('path').setAttribute('d', on ? 'M8 5v14M16 5v14' : 'M7 5v14l12-7Z'); $('play').textContent = on ? 'Pause' : $('countPlays').checked ? 'Play and count' : 'Play in the background'; globalThis.alongState?.(); tell('audio');
+  const on = sounding(); $('listen').lastElementChild.textContent = on ? 'Pause' : 'Listen'; $('listen').querySelector('path').setAttribute('d', on ? 'M8 5v14M16 5v14' : 'M7 5v14l12-7Z'); $('play').textContent = on ? 'Pause' : $('countPlays').checked ? 'Play and count' : 'Play in the background'; globalThis.alongState?.(); tell('audio');
 }
 function stopAudio() { audioRun = null; clearTimeout(gapTimer); player.pause(); renderAudio(); if (!inFocus) letSleep(); }
 async function playAudio() {
-  if (audioRun) return stopAudio();
+  if (sounding()) return stopAudio();
   const counts = $('countPlays').checked;
   if (counts && !begun() && await changePlan(() => { layOut(todayISO()); })) sayBegun();
   if (counts && !todayIndex()) { toast('There is no day of your vow today. Turn off counting to listen anyway.', 5000); return; }
   if (!player.getAttribute('src')) setRecording();
   const run = audioRun = { counts, id: activePractice, date: todayISO(), cycle: state.cycleId }; channel?.postMessage('playing'); renderAudio(); keepAwake();
-  if (navigator.mediaSession) { navigator.mediaSession.metadata = new MediaMetadata({ title: PRACTICES[run.id].title, artist: 'Vratha', artwork: [{ src: 'assets/icon-512-square.png', sizes: '512x512', type: 'image/png' }] }); navigator.mediaSession.setActionHandler('pause', stopAudio); navigator.mediaSession.setActionHandler('play', () => { if (!audioRun) playAudio(); }); }
+  if (navigator.mediaSession) { navigator.mediaSession.metadata = new MediaMetadata({ title: PRACTICES[run.id].title, artist: 'Vratha', artwork: [{ src: 'assets/icon-512-square.png', sizes: '512x512', type: 'image/png' }] }); navigator.mediaSession.setActionHandler('pause', stopAudio); navigator.mediaSession.setActionHandler('play', () => { if (!sounding()) playAudio(); }); }
   if (player.ended) player.currentTime = 0;
   await start(run);
 }
@@ -458,7 +460,7 @@ const setLoop = () => { player.loop = Boolean(audioRun && !audioRun.counts && $(
 async function start(run) {
   setLoop();
   player.playbackRate = Number($('audioSpeed').value) || 1;
-  try { await player.play(); } catch (error) { if (audioRun === run && error.name !== 'AbortError' && error.name !== 'NotSupportedError' && !player.error) { stopAudio(); toast('Tap Listen once more to play.'); } }
+  try { await player.play(); run.going = true; } catch (error) { if (audioRun === run && error.name !== 'AbortError' && error.name !== 'NotSupportedError' && !player.error) { stopAudio(); toast('Tap Listen once more to play.'); } }
 }
 player.addEventListener('error', async () => { // fetch the whole file and carry on from it
   const run = audioRun, src = chosenRecording(); if (!run) return;
@@ -466,6 +468,8 @@ player.addEventListener('error', async () => { // fetch the whole file and carry
   try { const at = player.currentTime, r = await fetch(src); if (!r.ok) throw 0; rescued = URL.createObjectURL(await r.blob()); if (audioRun !== run) return; player.src = rescued; player.currentTime = at || 0; await start(run); }
   catch (_) { if (audioRun === run) { stopAudio(); tell('stuck', 'sound'); toast('The recording could not be loaded. Check your connection and try again.'); } }
 });
+player.addEventListener('pause', () => { if (!audioRun?.going || !player.paused || player.ended || player.error) return; audioRun.held = true; renderAudio(); if (!inFocus) letSleep(); });
+player.addEventListener('playing', () => { if (audioRun?.held) { audioRun.held = false; renderAudio(); keepAwake(); } }); // the system may carry on by itself after a call
 player.addEventListener('ended', async () => {
   const run = audioRun; if (!run) return;
   if (run.counts && (run.id !== activePractice || run.date !== todayISO() || run.cycle !== state.cycleId)) return stopAudio();
@@ -733,7 +737,7 @@ const ACTS = {
   count: () => count(), undo: undoLast, theme: toggleTheme, chooser: openChooser, focus: () => setFocus(!inFocus), begin: () => openPlan('begin'), next: () => openPlan('next'), change: () => openPlan(begun() ? 'change' : 'begin'),
   today: () => changePlan(() => { const by = dayNumber(todayISO()) - dayNumber(day(1).date); for (let d = 1; d <= config.days; d++) if (day(d).date) day(d).date = addDays(day(d).date, by); }, 'Your vow begins today.'),
   temple: () => changeDay(todayIndex(), x => { x.temple = !x.temple; }, { message: 'Temple visit updated' }),
-  listen: () => audioRun ? stopAudio() : openDialog('listenDialog'), play: playAudio, 'listen-options': () => { $('alongDialog').close(); openDialog('listenDialog'); }, read: () => { renderReader(); openDialog('readerDialog'); },
+  listen: () => sounding() ? stopAudio() : audioRun ? playAudio() : openDialog('listenDialog'), play: playAudio, 'listen-options': () => { $('alongDialog').close(); openDialog('listenDialog'); }, read: () => { renderReader(); openDialog('readerDialog'); },
   settings: () => { settingsText(); openDialog('settingsDialog'); }, help: () => openDialog('helpDialog'), close: b => b.closest('dialog').close(), fill: () => { $('dayChants').value = Math.max(+$('dayChants').value, config.chants); },
   card: shareCard, backup: () => backup(false), 'backup-all': () => backup(true), over: openOver, 'clear-today': clearToday, restart, 'erase-all': eraseAll, move: openMove, 'copy-code': copyCode, 'paste-code': pasteCode, 'set-today': () => openDay(todayIndex()), restore: () => $('importFile').click(), remind, reset,
   custom: () => { $('chooserDialog').close(); openCustomEditor(); }, 'edit-custom': () => { $('settingsDialog').close(); openCustomEditor(true); }, 'delete-custom': deleteCustomPractice,
@@ -767,7 +771,7 @@ addEventListener('storage', e => { if (e.key === 'vratha_preferences') { try { p
   if (e.key === null || e.key === practiceStorageKey(activePractice)) refresh(); else if (Object.keys(PRACTICES).some(id => e.key === practiceStorageKey(id))) renderTiles(); });
 let shownDay = todayISO(); const newDay = () => { if (shownDay !== todayISO()) { shownDay = todayISO(); undos = []; if (audioRun?.counts) stopAudio(); saveNote().then(() => { noteFor = ''; render(); }); } };
 setInterval(newDay, 20000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveNote(); else { newDay(); refresh(); if (inFocus || audioRun) keepAwake(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNote(); else { newDay(); refresh(); if (inFocus || sounding()) keepAwake(); } });
 addEventListener('pagehide', saveNote);
 
 // ── Opening ──
@@ -784,7 +788,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=29' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=30' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {

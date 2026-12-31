@@ -109,7 +109,7 @@ function openAlong() {
   $('alongTitle').textContent = PRACTICES[activePractice].name; drawLines($('alongLines')); starts = []; alongState();
   $('alongNote').textContent = usesVoice() ? '' : 'With this recording the lit words are a close guess. In your own voice, you mark each line.'; openDialog('alongDialog'); follow();
 }
-function alongState() { $('alongPlay').textContent = audioRun ? 'Pause' : 'Play'; const d = todayIndex(); $('alongCount').textContent = $('countPlays').checked && d ? `${dayTotal(day(d)).toLocaleString()} of ${config.chants} today` : ''; if ($('alongDialog').open) follow(); }
+function alongState() { $('alongPlay').textContent = sounding() ? 'Pause' : 'Play'; const d = todayIndex(); $('alongCount').textContent = $('countPlays').checked && d ? `${dayTotal(day(d)).toLocaleString()} of ${config.chants} today` : ''; if ($('alongDialog').open) follow(); }
 player.addEventListener('loadedmetadata', () => { starts = []; follow(); });
 for (const e of ['playing', 'seeked', 'pause']) player.addEventListener(e, alongState);
 
