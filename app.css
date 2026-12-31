@@ -147,7 +147,7 @@ blockquote{display:grid;gap:12px;padding:16px 0;border-block:1px solid var(--lin
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:1152px){.foot{margin-inline:16px}}
 @media print{.stage,.corner,.foot,.toast,#notices,.skip,dialog,dialog::backdrop{display:none!important}*,*::before,*::after{transition:none!important;animation:none!important}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}:root{--bg:#fff!important}.tiles button{break-inside:avoid}}
-#moveDialog textarea{font:15px/1.4 ui-monospace,Menlo,monospace;word-break:break-all} #moveDialog section{display:grid;gap:12px} #setToday{justify-self:start}
+#moveDialog textarea{font:16px/1.4 ui-monospace,Menlo,monospace;word-break:break-all} #moveDialog section{display:grid;gap:12px} #setToday{justify-self:start}
 /* The message sits at the bottom, clear of the top buttons, the beads and the helper. */
 body:has(.corner.talk:not(.away)) .toast{bottom:calc(110px + env(safe-area-inset-bottom))}
 @media(max-width:760px){.toast{left:10px;transform:none;max-width:calc(100vw - 104px)}}
