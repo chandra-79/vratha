@@ -282,8 +282,10 @@ function ask(title, text, options) {
   });
 }
 function openDialog(id) { const x = $(id); if (!x.open) x.showModal(); x.scrollTop = 0; }
+let pressedOn = null; // Words chosen by dragging can end outside a dialog, and that is no click outside it.
+document.addEventListener('pointerdown', e => { pressedOn = e.target; }, true);
 document.querySelectorAll('dialog').forEach(x => {
-  x.addEventListener('click', e => { if (e.target === x && !['customDialog', 'askDialog'].includes(x.id)) { const r = x.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) x.close(); } });
+  x.addEventListener('click', e => { if (e.target === x && pressedOn === x && !['customDialog', 'askDialog'].includes(x.id)) { const r = x.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) x.close(); } });
   x.addEventListener('close', () => { if (x.contains($('toast'))) document.body.append($('toast')); });
 });
 
@@ -795,7 +797,7 @@ if (activePractice === 'ganapati' && !state.sharedCountMigrated && hasDays(state
 themeButton(); configurePractice(); render();
 
 // The helper comes last, when the page is ready and idle.
-addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=37' }))));
+addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => document.body.append(el('script', null, { src: 'chiku.js?v=38' }))));
 
 // Kept for use without a connection. A new version waits until nothing is playing.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', async () => {
